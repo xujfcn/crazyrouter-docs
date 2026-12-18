@@ -16,7 +16,7 @@ Crazyrouter는 DeepSeek Search와 Fetch API를 기반으로 한 독립적인 웹
 |------|------|------|
 | DeepSeek 원본 형식 | `POST /v1/tools/search`, `POST /v1/tools/fetch` | 직접 호출, DeepSeek Harness 등 DeepSeek 형식으로 요청하는 도구 |
 | Tavily 호환 API | Base URL `https://crazyrouter.com/v1/tavily` | 이미 Tavily SDK나 프레임워크 연동을 사용하는 코드 |
-| MCP 도구 | `https://crazyrouter.com/v1/mcp`의 `web_search`, `web_fetch` | Claude Code, Cursor, Codex 등 MCP 클라이언트 |
+| MCP 도구 | `https://api.crazyrouter.com/v1/mcp`의 `web_search`, `web_fetch` | Claude Code, Cursor, Codex 등 MCP 클라이언트 |
 
 세 진입점은 `https://crazyrouter.com`, `https://api.crazyrouter.com`, `https://cn.crazyrouter.com`에서 같은 경로로 사용할 수 있습니다. 인증은 요청 헤더 `Authorization: Bearer sk-xxx`로 통일됩니다.
 
@@ -211,7 +211,7 @@ URL은 하나씩 가져오며 중복된 URL은 한 번만 가져옵니다. 속�
 
 ## MCP 도구
 
-MCP 주소 `https://crazyrouter.com/v1/mcp`는 `web_search`와 `web_fetch` 두 도구를 제공합니다. 클라이언트 설정 방법은 [Crazyrouter MCP 서버](/ko/integrations/mcp-server)를 참고하세요.
+MCP 주소 `https://api.crazyrouter.com/v1/mcp`는 `web_search`와 `web_fetch` 두 도구를 제공합니다. 클라이언트 설정 방법은 [Crazyrouter MCP 서버](/ko/integrations/mcp-server)를 참고하세요.
 
 | 도구 | 인자 | 반환 |
 |------|------|------|

@@ -2,19 +2,14 @@
 title: 'Crazyrouter MCP 服务'
 description: '通过远程 MCP 地址 /v1/mcp 或 npm stdio 包，在 Claude Code、Cursor、Codex、Cherry Studio 等客户端中调用 Crazyrouter 的模型、生成任务、联网搜索与网页抓取工具'
 ---
-> 内容更新: 2026-12-18
-
-{/* mcp-preview-notice: 面向全部账户开放后删除下面这个 Warning 块 */}
-<Warning>
-MCP 服务目前处于预览阶段，暂未对所有账户开放。未开通的账户调用时会收到 HTTP 403。
-</Warning>
+> 内容更新: 2026-12-19
 
 Crazyrouter MCP 服务把常用能力封装成 MCP 工具：查询模型与价格、查询余额、聊天、生图、生视频、文本向量、语音合成、异步任务查询，以及联网搜索和网页抓取。支持 MCP 的客户端接入后，模型可以直接调用这些工具，调用照常走你的 API Key 权限、额度和计费。
 
 ## 概览
 
-- 远程地址：`https://crazyrouter.com/v1/mcp`
-- 同样可用：`https://api.crazyrouter.com/v1/mcp`、`https://cn.crazyrouter.com/v1/mcp`（东亚地区优先用 `cn.`）
+- 远程地址：`https://api.crazyrouter.com/v1/mcp`（默认国际入口）
+- 东亚地区：`https://cn.crazyrouter.com/v1/mcp`（工具、Key 与计费相同；`https://crazyrouter.com/v1/mcp` 也兼容可用）
 - 传输方式：Streamable HTTP（每次 POST 一条 JSON-RPC 消息，不保持会话）
 - 鉴权：请求头 `Authorization: Bearer sk-xxx`，也支持 `X-API-Key: sk-xxx`
 - 本地方式：npm 包 `crazyrouter-mcp`（stdio），适合只支持本地命令的客户端
@@ -26,7 +21,7 @@ Crazyrouter MCP 服务把常用能力封装成 MCP 工具：查询模型与价�
 ## Claude Code
 
 ```bash
-claude mcp add --transport http crazyrouter https://crazyrouter.com/v1/mcp \
+claude mcp add --transport http crazyrouter https://api.crazyrouter.com/v1/mcp \
   --header "Authorization: Bearer sk-xxx"
 ```
 
@@ -40,7 +35,7 @@ claude mcp add --transport http crazyrouter https://crazyrouter.com/v1/mcp \
 {
   "mcpServers": {
     "crazyrouter": {
-      "url": "https://crazyrouter.com/v1/mcp",
+      "url": "https://api.crazyrouter.com/v1/mcp",
       "headers": { "Authorization": "Bearer sk-xxx" }
     }
   }
@@ -53,7 +48,7 @@ claude mcp add --transport http crazyrouter https://crazyrouter.com/v1/mcp \
 
 ```toml
 [mcp_servers.crazyrouter]
-url = "https://crazyrouter.com/v1/mcp"
+url = "https://api.crazyrouter.com/v1/mcp"
 bearer_token_env_var = "CRAZYROUTER_API_KEY"
 ```
 
@@ -66,7 +61,7 @@ export CRAZYROUTER_API_KEY=sk-xxx
 也可以用命令添加同样的配置：
 
 ```bash
-codex mcp add crazyrouter --url https://crazyrouter.com/v1/mcp --bearer-token-env-var CRAZYROUTER_API_KEY
+codex mcp add crazyrouter --url https://api.crazyrouter.com/v1/mcp --bearer-token-env-var CRAZYROUTER_API_KEY
 ```
 
 如果希望把 Key 直接写在配置文件里，可以把 `bearer_token_env_var` 换成 `http_headers = { "Authorization" = "Bearer sk-xxx" }`。
@@ -75,7 +70,7 @@ codex mcp add crazyrouter --url https://crazyrouter.com/v1/mcp --bearer-token-en
 
 1. 打开 **设置** → **MCP 服务器** → **添加服务器**
 2. 类型选择 `streamableHttp`（可流式传输的 HTTP）
-3. URL 填 `https://crazyrouter.com/v1/mcp`
+3. URL 填 `https://api.crazyrouter.com/v1/mcp`
 4. 请求头填 `Authorization=Bearer sk-xxx`
 5. 保存并启用，在对话中选择支持工具调用的模型后即可使用
 
@@ -90,7 +85,7 @@ Cherry Studio 中 Crazyrouter 模型本身的接入方法见 [Cherry Studio 配�
   "mcpServers": {
     "crazyrouter": {
       "type": "http",
-      "url": "https://crazyrouter.com/v1/mcp",
+      "url": "https://api.crazyrouter.com/v1/mcp",
       "headers": { "Authorization": "Bearer sk-xxx" }
     }
   }
@@ -116,7 +111,7 @@ Cherry Studio 中 Crazyrouter 模型本身的接入方法见 [Cherry Studio 配�
 ```
 
 - `CRAZYROUTER_API_KEY`：必填，你的 Crazyrouter API Key
-- `CRAZYROUTER_MCP_URL`：可选，默认 `https://crazyrouter.com/v1/mcp`，也可改为 `https://api.crazyrouter.com/v1/mcp` 或 `https://cn.crazyrouter.com/v1/mcp`。只填可信的 HTTPS 地址，Key 会发送到该地址
+- `CRAZYROUTER_MCP_URL`：可选。2.0.0 包内默认为兼容地址 `https://crazyrouter.com/v1/mcp`，建议设为 `https://api.crazyrouter.com/v1/mcp`，东亚地区设为 `https://cn.crazyrouter.com/v1/mcp`。只填可信的 HTTPS 地址，Key 会发送到该地址
 
 仍在使用 npm 1.0.1 的用户可以继续固定该版本，升级前先阅读 npm 包 README 中的迁移说明。
 
@@ -150,7 +145,7 @@ Cherry Studio 中 Crazyrouter 模型本身的接入方法见 [Cherry Studio 配�
 ## 连通性测试
 
 ```bash
-curl https://crazyrouter.com/v1/mcp \
+curl https://api.crazyrouter.com/v1/mcp \
   -H "Authorization: Bearer sk-xxx" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
@@ -164,8 +159,8 @@ curl https://crazyrouter.com/v1/mcp \
 | 现象 | 原因 | 处理 |
 |------|------|------|
 | HTTP 401 | Key 缺失、错误或已失效 | 检查请求头，重新复制 `sk-...` |
-| HTTP 403 | 账户暂未开通 MCP 预览 | 等待开放，或改用 [联网搜索与网页抓取 API](/features/web-search-api) |
-| HTTP 429 | 触发限速 | 按 `Retry-After` 等待后重试 |
+| HTTP 403 | 账户已被禁用，或请求 IP 不在 Key 的 IP 白名单内 | 检查账户状态与 Key 的 IP 限制 |
+| HTTP 429 | 触发限速（每个账户每 60 秒最多 300 个 MCP 请求，付费工具另受模型限速） | 按 `Retry-After` 等待后重试 |
 | 工具返回 `isError: true` | 参数无效、模型不在 Key 允许列表、页面无法抓取等 | 按返回的提示修改参数或 Key 设置 |
 | 客户端要求 OAuth 登录 | 本服务只支持 API Key 请求头 | 使用支持自定义请求头的客户端，或改用 npm 方式 |
 

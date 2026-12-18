@@ -16,7 +16,7 @@ This page covers the standalone search API. To let GPT, Claude or Gemini search 
 |------|------|------|
 | DeepSeek format | `POST /v1/tools/search`, `POST /v1/tools/fetch` | Direct calls, DeepSeek Harness and other tools that use the DeepSeek format |
 | Tavily-compatible API | Base URL `https://crazyrouter.com/v1/tavily` | Code that already uses a Tavily SDK or framework integration |
-| MCP tools | `web_search` and `web_fetch` at `https://crazyrouter.com/v1/mcp` | Claude Code, Cursor, Codex and other MCP clients |
+| MCP tools | `web_search` and `web_fetch` at `https://api.crazyrouter.com/v1/mcp` | Claude Code, Cursor, Codex and other MCP clients |
 
 All three entries use the same paths on `https://crazyrouter.com`, `https://api.crazyrouter.com` and `https://cn.crazyrouter.com`. Authenticate with the header `Authorization: Bearer sk-xxx`.
 
@@ -211,7 +211,7 @@ Errors use Tavily's format: `{"detail": {"error": "message"}}`.
 
 ## MCP tools
 
-The MCP endpoint `https://crazyrouter.com/v1/mcp` provides the tools `web_search` and `web_fetch`. For client setup, see [Crazyrouter MCP Server](/en/integrations/mcp-server).
+The MCP endpoint `https://api.crazyrouter.com/v1/mcp` provides the tools `web_search` and `web_fetch`. For client setup, see [Crazyrouter MCP Server](/en/integrations/mcp-server).
 
 | Tool | Arguments | Returns |
 |------|------|------|

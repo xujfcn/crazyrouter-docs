@@ -16,7 +16,7 @@ Crazyrouter предоставляет отдельные API веб-поиск�
 |------|------|------|
 | Формат DeepSeek | `POST /v1/tools/search`, `POST /v1/tools/fetch` | Прямые вызовы, DeepSeek Harness и другие инструменты с форматом DeepSeek |
 | API, совместимый с Tavily | Base URL `https://crazyrouter.com/v1/tavily` | Код, который уже использует Tavily SDK или интеграцию во фреймворке |
-| MCP-инструменты | `web_search` и `web_fetch` по адресу `https://crazyrouter.com/v1/mcp` | Claude Code, Cursor, Codex и другие MCP-клиенты |
+| MCP-инструменты | `web_search` и `web_fetch` по адресу `https://api.crazyrouter.com/v1/mcp` | Claude Code, Cursor, Codex и другие MCP-клиенты |
 
 Все три точки входа доступны по тем же путям на `https://crazyrouter.com`, `https://api.crazyrouter.com` и `https://cn.crazyrouter.com`. Аутентификация — заголовок `Authorization: Bearer sk-xxx`.
 
@@ -211,7 +211,7 @@ URL загружаются по очереди, повторяющиеся URL �
 
 ## MCP-инструменты
 
-MCP-адрес `https://crazyrouter.com/v1/mcp` предоставляет инструменты `web_search` и `web_fetch`. Настройка клиентов описана в разделе [MCP-сервер Crazyrouter](/ru/integrations/mcp-server).
+MCP-адрес `https://api.crazyrouter.com/v1/mcp` предоставляет инструменты `web_search` и `web_fetch`. Настройка клиентов описана в разделе [MCP-сервер Crazyrouter](/ru/integrations/mcp-server).
 
 | Инструмент | Аргументы | Возвращает |
 |------|------|------|

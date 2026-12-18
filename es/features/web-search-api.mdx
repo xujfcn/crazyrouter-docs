@@ -16,7 +16,7 @@ Esta página trata de la API de búsqueda independiente. Si quieres que GPT, Cla
 |------|------|------|
 | Formato DeepSeek | `POST /v1/tools/search`, `POST /v1/tools/fetch` | Llamadas directas, DeepSeek Harness y otras herramientas que usan el formato DeepSeek |
 | API compatible con Tavily | Base URL `https://crazyrouter.com/v1/tavily` | Código que ya usa un SDK de Tavily o una integración de framework |
-| Herramientas MCP | `web_search` y `web_fetch` en `https://crazyrouter.com/v1/mcp` | Claude Code, Cursor, Codex y otros clientes MCP |
+| Herramientas MCP | `web_search` y `web_fetch` en `https://api.crazyrouter.com/v1/mcp` | Claude Code, Cursor, Codex y otros clientes MCP |
 
 Las tres entradas usan las mismas rutas en `https://crazyrouter.com`, `https://api.crazyrouter.com` y `https://cn.crazyrouter.com`. La autenticación se hace con la cabecera `Authorization: Bearer sk-xxx`.
 
@@ -211,7 +211,7 @@ Los errores usan el formato de Tavily: `{"detail": {"error": "message"}}`.
 
 ## Herramientas MCP
 
-La dirección MCP `https://crazyrouter.com/v1/mcp` ofrece las herramientas `web_search` y `web_fetch`. Para configurar los clientes, consulta [Servidor MCP de Crazyrouter](/es/integrations/mcp-server).
+La dirección MCP `https://api.crazyrouter.com/v1/mcp` ofrece las herramientas `web_search` y `web_fetch`. Para configurar los clientes, consulta [Servidor MCP de Crazyrouter](/es/integrations/mcp-server).
 
 | Herramienta | Argumentos | Devuelve |
 |------|------|------|

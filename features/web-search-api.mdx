@@ -16,7 +16,7 @@ Crazyrouter 提供独立的联网搜索和网页抓取接口，底层为 DeepSee
 |------|------|------|
 | DeepSeek 原格式 | `POST /v1/tools/search`、`POST /v1/tools/fetch` | 直接调用、DeepSeek Harness 等按 DeepSeek 格式请求的工具 |
 | Tavily 兼容接口 | Base URL `https://crazyrouter.com/v1/tavily` | 已经在用 Tavily SDK 或框架集成的代码 |
-| MCP 工具 | `https://crazyrouter.com/v1/mcp` 中的 `web_search`、`web_fetch` | Claude Code、Cursor、Codex 等 MCP 客户端 |
+| MCP 工具 | `https://api.crazyrouter.com/v1/mcp` 中的 `web_search`、`web_fetch` | Claude Code、Cursor、Codex 等 MCP 客户端 |
 
 三个入口在 `https://crazyrouter.com`、`https://api.crazyrouter.com`、`https://cn.crazyrouter.com` 下路径相同。鉴权统一使用请求头 `Authorization: Bearer sk-xxx`。
 
@@ -211,7 +211,7 @@ URL 逐个抓取，重复的 URL 只抓一次。中途因限速或余额不足�
 
 ## MCP 工具
 
-MCP 地址 `https://crazyrouter.com/v1/mcp` 提供 `web_search` 和 `web_fetch` 两个工具，客户端配置方法见 [Crazyrouter MCP 服务](/integrations/mcp-server)。
+MCP 地址 `https://api.crazyrouter.com/v1/mcp` 提供 `web_search` 和 `web_fetch` 两个工具，客户端配置方法见 [Crazyrouter MCP 服务](/integrations/mcp-server)。
 
 | 工具 | 参数 | 返回 |
 |------|------|------|
