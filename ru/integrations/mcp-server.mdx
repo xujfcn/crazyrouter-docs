@@ -103,7 +103,7 @@ codex mcp add crazyrouter --url https://api.crazyrouter.com/v1/mcp --bearer-toke
   "mcpServers": {
     "crazyrouter": {
       "command": "npx",
-      "args": ["-y", "crazyrouter-mcp@2.0.0"],
+      "args": ["-y", "crazyrouter-mcp@2.0.1"],
       "env": { "CRAZYROUTER_API_KEY": "sk-xxx" }
     }
   }
@@ -111,7 +111,7 @@ codex mcp add crazyrouter --url https://api.crazyrouter.com/v1/mcp --bearer-toke
 ```
 
 - `CRAZYROUTER_API_KEY`: обязательно, ваш API-ключ Crazyrouter
-- `CRAZYROUTER_MCP_URL`: необязательно. В пакете 2.0.0 по умолчанию используется адрес совместимости `https://crazyrouter.com/v1/mcp`; рекомендуем `https://api.crazyrouter.com/v1/mcp`, а в Восточной Азии — `https://cn.crazyrouter.com/v1/mcp`. Указывайте только доверенный HTTPS-адрес, потому что ключ отправляется на него
+- `CRAZYROUTER_MCP_URL`: необязательно, по умолчанию `https://api.crazyrouter.com/v1/mcp` (начиная с 2.0.1); в Восточной Азии можно указать `https://cn.crazyrouter.com/v1/mcp`. Указывайте только доверенный HTTPS-адрес, потому что ключ отправляется на него
 
 Пользователи npm 1.0.1 могут оставаться на этой закреплённой версии. Перед обновлением прочитайте раздел о миграции в README npm-пакета.
 

@@ -103,7 +103,7 @@ Cherry Studio 中 Crazyrouter 模型本身的接入方法见 [Cherry Studio 配�
   "mcpServers": {
     "crazyrouter": {
       "command": "npx",
-      "args": ["-y", "crazyrouter-mcp@2.0.0"],
+      "args": ["-y", "crazyrouter-mcp@2.0.1"],
       "env": { "CRAZYROUTER_API_KEY": "sk-xxx" }
     }
   }
@@ -111,7 +111,7 @@ Cherry Studio 中 Crazyrouter 模型本身的接入方法见 [Cherry Studio 配�
 ```
 
 - `CRAZYROUTER_API_KEY`：必填，你的 Crazyrouter API Key
-- `CRAZYROUTER_MCP_URL`：可选。2.0.0 包内默认为兼容地址 `https://crazyrouter.com/v1/mcp`，建议设为 `https://api.crazyrouter.com/v1/mcp`，东亚地区设为 `https://cn.crazyrouter.com/v1/mcp`。只填可信的 HTTPS 地址，Key 会发送到该地址
+- `CRAZYROUTER_MCP_URL`：可选，默认 `https://api.crazyrouter.com/v1/mcp`（2.0.1 起），东亚地区可设为 `https://cn.crazyrouter.com/v1/mcp`。只填可信的 HTTPS 地址，Key 会发送到该地址
 
 仍在使用 npm 1.0.1 的用户可以继续固定该版本，升级前先阅读 npm 包 README 中的迁移说明。
 

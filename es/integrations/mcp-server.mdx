@@ -103,7 +103,7 @@ Los clientes que solo admiten comandos locales (stdio) pueden usar el paquete np
   "mcpServers": {
     "crazyrouter": {
       "command": "npx",
-      "args": ["-y", "crazyrouter-mcp@2.0.0"],
+      "args": ["-y", "crazyrouter-mcp@2.0.1"],
       "env": { "CRAZYROUTER_API_KEY": "sk-xxx" }
     }
   }
@@ -111,7 +111,7 @@ Los clientes que solo admiten comandos locales (stdio) pueden usar el paquete np
 ```
 
 - `CRAZYROUTER_API_KEY`: obligatoria, tu API Key de Crazyrouter
-- `CRAZYROUTER_MCP_URL`: opcional. El paquete 2.0.0 usa por defecto la dirección de compatibilidad `https://crazyrouter.com/v1/mcp`; recomendamos `https://api.crazyrouter.com/v1/mcp`, o `https://cn.crazyrouter.com/v1/mcp` en Asia oriental. Indica solo una dirección HTTPS de confianza, porque la clave se envía a ella
+- `CRAZYROUTER_MCP_URL`: opcional, por defecto `https://api.crazyrouter.com/v1/mcp` (desde 2.0.1); en Asia oriental puedes usar `https://cn.crazyrouter.com/v1/mcp`. Indica solo una dirección HTTPS de confianza, porque la clave se envía a ella
 
 Si usas npm 1.0.1, puedes seguir con esa versión fijada. Antes de actualizar, lee las notas de migración del README del paquete npm.
 

@@ -103,7 +103,7 @@ Streamable HTTP とカスタムヘッダーに対応したクライアントな�
   "mcpServers": {
     "crazyrouter": {
       "command": "npx",
-      "args": ["-y", "crazyrouter-mcp@2.0.0"],
+      "args": ["-y", "crazyrouter-mcp@2.0.1"],
       "env": { "CRAZYROUTER_API_KEY": "sk-xxx" }
     }
   }
@@ -111,7 +111,7 @@ Streamable HTTP とカスタムヘッダーに対応したクライアントな�
 ```
 
 - `CRAZYROUTER_API_KEY`：必須。Crazyrouter の API キー
-- `CRAZYROUTER_MCP_URL`：任意。2.0.0 の既定値は互換アドレス `https://crazyrouter.com/v1/mcp` です。`https://api.crazyrouter.com/v1/mcp`、東アジアでは `https://cn.crazyrouter.com/v1/mcp` の指定を推奨します。キーはこのアドレスに送信されるため、信頼できる HTTPS アドレスだけを指定してください
+- `CRAZYROUTER_MCP_URL`：任意。既定値は `https://api.crazyrouter.com/v1/mcp`（2.0.1 以降）。東アジアでは `https://cn.crazyrouter.com/v1/mcp` を指定できます。キーはこのアドレスに送信されるため、信頼できる HTTPS アドレスだけを指定してください
 
 npm 1.0.1 を使っている場合はそのバージョンに固定したまま使えます。アップグレード前に npm パッケージの README にある移行説明を確認してください。
 
