@@ -1,0 +1,241 @@
+---
+title: '웹 검색 및 웹 페이지 가져오기 API'
+description: 'Crazyrouter API Key로 웹 검색과 웹 페이지 가져오기 호출: DeepSeek 원본 형식 /v1/tools, Tavily 호환 /v1/tavily, MCP 도구 web_search와 web_fetch, 호출당 과금'
+---
+> 내용 업데이트: 2026-12-18
+
+Crazyrouter는 DeepSeek Search와 Fetch API를 기반으로 한 독립적인 웹 검색 및 웹 페이지 가져오기 API를 제공합니다. 채팅 모델에 의존하지 않으므로 출처가 있는 최신 정보가 필요한 에이전트, RAG 파이프라인, 직접 만든 프로그램에 적합합니다. 세 가지 진입점은 같은 가격, 같은 속도 제한, 같은 Crazyrouter API Key를 사용합니다.
+
+<Note>
+이 페이지는 독립 검색 API에 대한 설명입니다. GPT, Claude, Gemini가 대화 중에 직접 웹을 검색하게 하려면 [Web Search](/ko/features/web-search)를 참고하세요.
+</Note>
+
+## 세 가지 진입점
+
+| 진입점 | 주소 | 용도 |
+|------|------|------|
+| DeepSeek 원본 형식 | `POST /v1/tools/search`, `POST /v1/tools/fetch` | 직접 호출, DeepSeek Harness 등 DeepSeek 형식으로 요청하는 도구 |
+| Tavily 호환 API | Base URL `https://crazyrouter.com/v1/tavily` | 이미 Tavily SDK나 프레임워크 연동을 사용하는 코드 |
+| MCP 도구 | `https://crazyrouter.com/v1/mcp`의 `web_search`, `web_fetch` | Claude Code, Cursor, Codex 등 MCP 클라이언트 |
+
+세 진입점은 `https://crazyrouter.com`, `https://api.crazyrouter.com`, `https://cn.crazyrouter.com`에서 같은 경로로 사용할 수 있습니다. 인증은 요청 헤더 `Authorization: Bearer sk-xxx`로 통일됩니다.
+
+## 과금
+
+- 성공한 호출 1회당 **$0.0008625**(1,000회당 $0.8625)에 그룹 배율을 곱합니다.
+- 과금하지 않는 경우: 실패한 요청, 결과 없는 검색, 읽을 수 있는 본문이 없는 페이지, 속도 제한으로 거부된 호출.
+- Tavily `extract`는 본문을 반환한 URL마다 1회씩 과금됩니다.
+- 사용 로그에서 검색은 모델 `deepseek-search`, 가져오기는 `deepseek-fetch`로 표시됩니다.
+- API Key에 모델 제한을 켜 두었다면 `deepseek-search`, `deepseek-fetch`를 허용 목록에 추가하세요. 두 모델은 따로 제어되므로 `deepseek-search`만 허용한 Key는 검색만 할 수 있고 가져오기는 할 수 없습니다.
+
+## DeepSeek 원본 형식
+
+### 검색
+
+```bash
+curl https://crazyrouter.com/v1/tools/search \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "DeepSeek V3 release notes", "count": 3}'
+```
+
+| 필드 | 설명 |
+|------|------|
+| `query` | 필수, 1~10,000자, `site:example.com` 같은 검색 연산자 지원 |
+| `count` | 선택, 1~50, 기본값 10 |
+| `need_content` | 선택, `true`이면 각 결과에 페이지 본문 `content` 포함 |
+| `ori_question` | 선택, 사용자의 원래 질문, 1~128자 |
+| `localization` | 선택, 상위 서비스에 그대로 전달 |
+
+응답 예시(필드는 상위 서비스가 보낸 그대로 반환됩니다):
+
+```json
+{
+  "results": [
+    {
+      "title": "DeepSeek-V3 Release | DeepSeek API Docs",
+      "url": "https://api-docs.deepseek.com/news/news1226",
+      "snippet": "...",
+      "summary": "...",
+      "date": "2024-12-25T16:00:00+00:00",
+      "site_name": "DeepSeek",
+      "site_icon": "https://cdn.deepseek.com/site-icons/deepseek.com",
+      "authority": "3",
+      "rerank_score": "1.94"
+    }
+  ]
+}
+```
+
+### 가져오기
+
+```bash
+curl https://crazyrouter.com/v1/tools/fetch \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://api-docs.deepseek.com/guides/search/"}'
+```
+
+`url`은 필수이며 최대 8,192자, http와 https만 지원합니다. 응답은 페이지 제목과 본문입니다:
+
+```json
+{
+  "title": "Search & Fetch | DeepSeek API Docs",
+  "content": "..."
+}
+```
+
+### Python
+
+```python
+import requests
+
+API_KEY = "sk-xxx"
+BASE = "https://crazyrouter.com/v1/tools"
+headers = {"Authorization": f"Bearer {API_KEY}"}
+
+search = requests.post(f"{BASE}/search", headers=headers,
+                       json={"query": "DeepSeek V3 release notes", "count": 3}, timeout=60)
+search.raise_for_status()
+for item in search.json()["results"]:
+    print(item["title"], item["url"])
+
+page = requests.post(f"{BASE}/fetch", headers=headers,
+                     json={"url": "https://api-docs.deepseek.com/guides/search/"}, timeout=60)
+page.raise_for_status()
+print(page.json()["title"])
+```
+
+오류는 OpenAI 호환 형식 `{"error": {"message", "type", "code"}}`로 반환됩니다. 인자가 잘못되면 400을 반환하며(예: `'count' must be between 1 and 50`), 상위 서비스를 호출하지 않고 과금하지도 않습니다.
+
+## Tavily 호환 API
+
+Tavily 클라이언트의 Base URL을 `https://crazyrouter.com/v1/tavily`로 지정하고 API Key에 Crazyrouter Key를 입력합니다. 공식 `tavily-python` SDK의 `TavilyClient`와 `AsyncTavilyClient`는 모두 `api_base_url` 인자를 지원합니다:
+
+```python
+from tavily import TavilyClient
+
+client = TavilyClient(api_key="sk-xxx", api_base_url="https://crazyrouter.com/v1/tavily")
+results = client.search("latest Go release", max_results=5)
+pages = client.extract(["https://go.dev/doc/"])
+```
+
+```bash
+curl https://crazyrouter.com/v1/tavily/search \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "latest Go release", "max_results": 5}'
+```
+
+이전 Tavily 클라이언트는 요청 본문의 `api_key` 필드로 Key를 보내는데, 이 방식도 지원합니다.
+
+### 지원 엔드포인트
+
+| 엔드포인트 | 상태 |
+|------|------|
+| `POST /search` | 지원 |
+| `POST /extract` | 지원, 요청당 최대 20개 URL |
+| `/crawl`, `/map`, `/research`, `/usage`, `/feedback` | 미지원, 설명과 함께 HTTP 400 반환 |
+
+### `/search` 요청 필드
+
+| 필드 | 지원 여부 |
+|------|----------|
+| `query` | 지원(필수) |
+| `max_results` | 지원. 기본값 5, 20보다 크면 20으로 처리, 1보다 작으면 오류 |
+| `include_raw_content` | 지원. `true`, `"markdown"`, `"text"` 모두 `raw_content`에 일반 텍스트 본문을 반환 |
+| `include_domains` | 지원. 결과를 이 도메인과 하위 도메인으로 제한하며, 도메인이 하나뿐이면 `site:`로 검색 자체를 한정 |
+| `exclude_domains` | 지원. 이 도메인과 하위 도메인의 결과를 제거 |
+| `include_favicon` | 지원, 출처에 아이콘이 있을 때 반환 |
+| `include_answer` | 허용하지만 `answer`는 항상 `null`(답변을 생성하지 않음) |
+| `include_images`, `include_image_descriptions` | 허용하지만 `images`는 항상 `[]` |
+| `search_depth`, `topic`, `time_range`, `days`, `start_date`, `end_date`, `country`, `chunks_per_source` 등 | 허용하지만 무시 |
+
+도메인 필터는 검색 후에 적용되므로 반환 개수가 `max_results`보다 적을 수 있습니다. 결과가 모두 걸러진 검색은 과금되지 않습니다.
+
+### `/search` 응답
+
+```json
+{
+  "query": "latest Go release",
+  "follow_up_questions": null,
+  "answer": null,
+  "images": [],
+  "results": [
+    {
+      "title": "...",
+      "url": "https://...",
+      "content": "short snippet",
+      "score": 2.43,
+      "raw_content": null,
+      "published_date": "2026-06-01T00:00:00+00:00"
+    }
+  ],
+  "response_time": 0.62,
+  "request_id": "..."
+}
+```
+
+- `content`는 검색 요약 스니펫입니다.
+- `score`는 검색 엔진의 관련도 점수입니다. Tavily처럼 0~1로 제한되지 않으며, 값이 클수록 관련도가 높습니다.
+- 출처에 날짜가 있으면 `published_date`를 반환하고, `favicon`은 `include_favicon`을 지정했을 때만 반환합니다.
+
+### `/extract`
+
+`urls` 필드에는 URL 하나 또는 최대 20개 URL의 배열을 넣습니다. `extract_depth`, `format`, `include_images`, `timeout`, `query`, `chunks_per_source`는 허용하지만 무시합니다.
+
+```json
+{
+  "results": [{ "url": "https://go.dev/doc/", "raw_content": "page text...", "images": [] }],
+  "failed_results": [{ "url": "https://example.invalid/", "error": "failed to fetch URL ..." }],
+  "response_time": 1.8,
+  "request_id": "..."
+}
+```
+
+URL은 하나씩 가져오며 중복된 URL은 한 번만 가져옵니다. 속도 제한이나 잔액 부족으로 중간에 멈추면 나머지 URL은 `failed_results`에 들어가고 과금되지 않습니다.
+
+### 오류 코드
+
+오류 형식은 Tavily와 같은 `{"detail": {"error": "message"}}`입니다.
+
+| HTTP | 의미 |
+|------|------|
+| 400 | 잘못된 요청 또는 지원하지 않는 엔드포인트 |
+| 401 | Key가 없거나 유효하지 않음 |
+| 403 | Key가 `deepseek-search` / `deepseek-fetch`를 허용하지 않음, IP가 허용 목록에 없음, 또는 계정 비활성화 |
+| 429 | 속도 제한, `Retry-After` 참고 |
+| 432 | 계정 잔액 부족 |
+| 433 | 해당 API Key 자체의 할당량 소진 |
+| 5xx | 상위 서비스의 일시적 문제, 잠시 후 재시도 |
+
+## MCP 도구
+
+MCP 주소 `https://crazyrouter.com/v1/mcp`는 `web_search`와 `web_fetch` 두 도구를 제공합니다. 클라이언트 설정 방법은 [Crazyrouter MCP 서버](/ko/integrations/mcp-server)를 참고하세요.
+
+| 도구 | 인자 | 반환 |
+|------|------|------|
+| `web_search` | `query`(필수), `count`(1~50, 기본값 8), `need_content`(기본값 false) | 각 결과의 제목, 링크, 사이트 이름, 날짜, 요약. `need_content`이면 본문도 포함(결과당 최대 4,000자, 합계 최대 40,000자) |
+| `web_fetch` | `url`(필수), `max_chars`(1,000~100,000, 기본값 20,000) | 페이지 제목과 본문. `max_chars`를 넘으면 잘라 내고 전체 길이를 알려 줌 |
+
+도구 결과에는 모델이 읽을 텍스트와 `structuredContent`가 함께 들어 있으며, `billed`는 이번 호출의 과금 여부를 나타냅니다. 인자 오류나 가져올 수 없는 페이지 같은 문제는 `isError: true` 도구 결과로 반환되어 모델이 대응할 수 있습니다. Key가 잘못되면 HTTP 401, 속도 제한이면 HTTP 429를 반환합니다.
+
+## 속도 제한
+
+검색과 가져오기는 계정별로 따로 제한되며 세 진입점이 한도를 공유합니다. 기본값은 계정당 초당 검색 10회와 가져오기 5회, 분당 검색 300회와 가져오기 120회입니다. 한도를 넘으면 HTTP 429와 `Retry-After`(초)가 반환되니 기다린 뒤 다시 시도하세요. 속도 제한으로 거부된 호출은 과금되지 않습니다. 여러 URL을 처리하는 Tavily `extract`가 초당 한도에 도달하면 실패하지 않고 다음 초까지 기다렸다가 계속합니다.
+
+## 자주 묻는 질문
+
+### 모델 자체의 웹 검색과 무엇이 다른가요?
+
+[Web Search](/ko/features/web-search)는 채팅 모델이 답변을 생성하면서 직접 검색하는 기능이며 모델 기준으로 과금됩니다. 이 페이지의 API는 검색 결과나 웹 페이지 본문만 반환하고 활용 방법은 프로그램이나 에이전트가 정하며, 호출당 과금됩니다.
+
+### 결과가 없는 검색도 과금되나요?
+
+아니요. 빈 결과, 본문 없는 페이지, 실패한 요청, 속도 제한된 호출은 모두 무료입니다.
+
+## 관련 문서
+
+- [Crazyrouter MCP 서버](/ko/integrations/mcp-server)
+- [Web Search](/ko/features/web-search)
+- [Tool Calling](/ko/features/tool-calling)

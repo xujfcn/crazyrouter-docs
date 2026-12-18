@@ -1,0 +1,179 @@
+---
+title: 'Servidor MCP de Crazyrouter'
+description: 'Usa los modelos, las tareas de generación, la búsqueda web y la descarga de páginas de Crazyrouter como herramientas MCP en Claude Code, Cursor, Codex, Cherry Studio y otros clientes mediante la dirección remota /v1/mcp o el paquete npm stdio'
+---
+> Contenido actualizado: 2026-12-18
+
+{/* mcp-preview-notice: eliminar el bloque Warning de abajo cuando MCP esté abierto a todas las cuentas */}
+<Warning>
+El servidor MCP está en vista previa y todavía no está disponible para todas las cuentas. Las cuentas sin acceso reciben HTTP 403.
+</Warning>
+
+El servidor MCP de Crazyrouter ofrece las funciones más usadas como herramientas MCP: consulta de modelos y precios, saldo, chat, generación de imágenes, generación de vídeo, embeddings de texto, texto a voz, consulta de tareas asíncronas, y además búsqueda web y descarga de páginas. Cuando conectas un cliente MCP, el modelo puede llamar a estas herramientas directamente. Las llamadas aplican, como siempre, los permisos, la cuota y la facturación de tu API Key.
+
+## Resumen
+
+- Dirección remota: `https://crazyrouter.com/v1/mcp`
+- También disponibles: `https://api.crazyrouter.com/v1/mcp`, `https://cn.crazyrouter.com/v1/mcp` (en Asia oriental se recomienda `cn.`)
+- Transporte: Streamable HTTP (un mensaje JSON-RPC por POST, sin sesión)
+- Autenticación: cabecera `Authorization: Bearer sk-xxx`; también se admite `X-API-Key: sk-xxx`
+- Opción local: paquete npm `crazyrouter-mcp` (stdio), para clientes que solo ejecutan comandos locales
+
+<Tip>
+Crea una API Key distinta para cada cliente, con su propia cuota y restricciones de modelos, para poder desactivarla por separado. No pongas la clave en la URL ni compartas archivos de configuración que la contengan.
+</Tip>
+
+## Claude Code
+
+```bash
+claude mcp add --transport http crazyrouter https://crazyrouter.com/v1/mcp \
+  --header "Authorization: Bearer sk-xxx"
+```
+
+Añade `--scope user` para usarlo en todos los proyectos. Después de añadirlo, ejecuta `/mcp` en Claude Code para comprobar la conexión.
+
+## Cursor
+
+Edita `~/.cursor/mcp.json` (global) o `.cursor/mcp.json` dentro del proyecto:
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "url": "https://crazyrouter.com/v1/mcp",
+      "headers": { "Authorization": "Bearer sk-xxx" }
+    }
+  }
+}
+```
+
+## Codex
+
+Edita `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.crazyrouter]
+url = "https://crazyrouter.com/v1/mcp"
+bearer_token_env_var = "CRAZYROUTER_API_KEY"
+```
+
+Define la variable de entorno antes de iniciar Codex:
+
+```bash
+export CRAZYROUTER_API_KEY=sk-xxx
+```
+
+También puedes añadir la misma configuración con un comando:
+
+```bash
+codex mcp add crazyrouter --url https://crazyrouter.com/v1/mcp --bearer-token-env-var CRAZYROUTER_API_KEY
+```
+
+Si prefieres guardar la clave en el archivo de configuración, sustituye `bearer_token_env_var` por `http_headers = { "Authorization" = "Bearer sk-xxx" }`.
+
+## Cherry Studio
+
+1. Abre **Ajustes** → **Servidores MCP** → **Añadir servidor**
+2. Elige el tipo `streamableHttp` (Streamable HTTP)
+3. En URL escribe `https://crazyrouter.com/v1/mcp`
+4. En las cabeceras escribe `Authorization=Bearer sk-xxx`
+5. Guarda y activa el servidor; luego elige en el chat un modelo que admita llamadas a herramientas
+
+Para conectar los modelos de Crazyrouter en Cherry Studio, consulta el [Tutorial de configuración de Cherry Studio](/es/integrations/cherry-studio).
+
+## Otros clientes
+
+Cualquier cliente compatible con Streamable HTTP y cabeceras personalizadas puede conectarse. Una forma habitual es la siguiente (los nombres de los campos dependen del cliente; consulta su documentación):
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "type": "http",
+      "url": "https://crazyrouter.com/v1/mcp",
+      "headers": { "Authorization": "Bearer sk-xxx" }
+    }
+  }
+}
+```
+
+Los clientes que solo admiten comandos locales (stdio) pueden usar el paquete npm descrito a continuación.
+
+## Paquete npm (stdio)
+
+`crazyrouter-mcp` 2.0 es un adaptador local del servidor MCP remoto: el servidor proporciona la lista de herramientas, la validación de argumentos y la facturación, y el paquete solo reenvía las peticiones, así que ambos métodos exponen exactamente las mismas herramientas. Requiere Node.js 22 o posterior.
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "command": "npx",
+      "args": ["-y", "crazyrouter-mcp@2.0.0"],
+      "env": { "CRAZYROUTER_API_KEY": "sk-xxx" }
+    }
+  }
+}
+```
+
+- `CRAZYROUTER_API_KEY`: obligatoria, tu API Key de Crazyrouter
+- `CRAZYROUTER_MCP_URL`: opcional, por defecto `https://crazyrouter.com/v1/mcp`; también puedes usar `https://api.crazyrouter.com/v1/mcp` o `https://cn.crazyrouter.com/v1/mcp`. Indica solo una dirección HTTPS de confianza, porque la clave se envía a ella
+
+Si usas npm 1.0.1, puedes seguir con esa versión fijada. Antes de actualizar, lee las notas de migración del README del paquete npm.
+
+## Herramientas y facturación
+
+| Herramienta | Uso | Facturación |
+|------|------|------|
+| `list_models` | Lista los modelos disponibles para la clave actual, con filtro y paginación | Gratis |
+| `get_model_pricing` | Precio publicado de un modelo disponible | Gratis |
+| `get_balance` | Saldo de la cuenta y cuota restante de la clave actual (USD) | Gratis |
+| `chat` | Chat de texto; algunos modelos de visión aceptan URL de imágenes | Según el precio del modelo |
+| `generate_image` | Envía una tarea asíncrona de imagen, con imágenes de referencia opcionales | Según el precio del modelo |
+| `generate_video` | Envía una tarea asíncrona de vídeo: primer fotograma, primer y último fotograma o imágenes de referencia | Según el precio del modelo |
+| `embed_text` | Embeddings de texto (1–2 textos cortos por llamada) | Según el precio del modelo |
+| `text_to_speech` | Texto a voz para textos cortos; devuelve audio | Según el precio del modelo |
+| `check_job` | Estado, resultado y estado de facturación de una tarea | Gratis |
+| `check_jobs` | Consulta hasta 20 tareas a la vez | Gratis |
+| `list_jobs` | Lista las tareas recientes | Gratis |
+| `wait_job` | Espera hasta 10 segundos y devuelve el estado actual de la tarea | Gratis |
+| `web_search` | Búsqueda web con título, URL, fragmento, fecha y nombre del sitio | $0.0008625 por llamada correcta × ratio del grupo |
+| `web_fetch` | Descarga el título y el texto principal de una página | $0.0008625 por llamada correcta × ratio del grupo |
+
+- Los argumentos completos de cada herramienta son las definiciones que tu cliente recibe con `tools/list`.
+- Las herramientas de generación cuestan lo mismo que llamar directamente a la API correspondiente; poder usar un modelo depende de las restricciones de modelos de la clave y de su grupo. Las herramientas de imagen y vídeo devuelven un ID de tarea: usa `check_job` o `wait_job` para obtener el resultado en lugar de volver a enviarla.
+- `web_search`: `query` es obligatorio; `count` va de 1 a 50, por defecto 8; con `need_content` en `true`, cada resultado incluye también el texto de la página (hasta 4,000 caracteres por resultado).
+- `web_fetch`: `url` es obligatorio, http o https; `max_chars` va de 1,000 a 100,000, por defecto 20,000; el texto más largo se recorta con un aviso.
+- Cada búsqueda web o descarga de página correcta cuesta $0.0008625 ($0.8625 por cada 1,000 llamadas) multiplicado por el ratio de tu grupo. Las llamadas fallidas, las búsquedas sin resultados, las páginas sin texto legible y las llamadas rechazadas por el límite de frecuencia son gratuitas. En los registros de uso aparecen como los modelos `deepseek-search` y `deepseek-fetch`. Si tu clave restringe modelos, añade estos dos nombres a su lista de permitidos.
+
+Para otras formas de usar la búsqueda (formato DeepSeek, API compatible con Tavily), consulta [API de búsqueda web y descarga de páginas](/es/features/web-search-api).
+
+## Prueba de conexión
+
+```bash
+curl https://crazyrouter.com/v1/mcp \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+Si la respuesta contiene `result.tools`, la clave y la dirección son correctas.
+
+## Errores frecuentes
+
+| Síntoma | Causa | Solución |
+|------|------|------|
+| HTTP 401 | Clave ausente, incorrecta o ya no válida | Revisa la cabecera y vuelve a copiar `sk-...` |
+| HTTP 403 | La cuenta aún no tiene acceso a la vista previa de MCP | Espera a la apertura o usa la [API de búsqueda web y descarga de páginas](/es/features/web-search-api) |
+| HTTP 429 | Se alcanzó el límite de frecuencia | Espera lo indicado en `Retry-After` y reintenta |
+| La herramienta devuelve `isError: true` | Argumentos no válidos, modelo no permitido por la clave, página que no se puede descargar, etc. | Corrige los argumentos o la configuración de la clave según el mensaje |
+| El cliente pide iniciar sesión con OAuth | Este servidor solo admite la cabecera con API Key | Usa un cliente con cabeceras personalizadas o el paquete npm |
+
+Este servidor no admite OAuth, autorización por navegador ni mensajes iniciados por el servidor (una petición GET devuelve 405).
+
+## Documentos relacionados
+
+- [API de búsqueda web y descarga de páginas](/es/features/web-search-api)
+- [Guía de configuración de Claude Code](/es/integrations/claude-code)
+- [Tutorial de configuración de OpenAI Codex CLI](/es/integrations/codex)
+- [Tutorial de configuración de Cursor](/es/integrations/cursor)

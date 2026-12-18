@@ -1,0 +1,179 @@
+---
+title: 'Crazyrouter MCP Server'
+description: 'Use Crazyrouter models, generation tasks, web search and page fetch as MCP tools in Claude Code, Cursor, Codex, Cherry Studio and other clients through the remote /v1/mcp endpoint or the npm stdio package'
+---
+> Content updated: 2026-12-18
+
+{/* mcp-preview-notice: remove the Warning block below once MCP is open to all accounts */}
+<Warning>
+The MCP server is in preview and is not yet available to all accounts. Accounts without access receive HTTP 403.
+</Warning>
+
+The Crazyrouter MCP server exposes common capabilities as MCP tools: model and pricing lookup, balance, chat, image generation, video generation, text embeddings, text-to-speech, async task lookup, plus web search and page fetch. Once an MCP client is connected, the model can call these tools directly. Calls use your API key's permissions, quota and billing as usual.
+
+## Overview
+
+- Remote endpoint: `https://crazyrouter.com/v1/mcp`
+- Also available: `https://api.crazyrouter.com/v1/mcp`, `https://cn.crazyrouter.com/v1/mcp` (prefer `cn.` in East Asia)
+- Transport: Streamable HTTP (one JSON-RPC message per POST, no session)
+- Authentication: header `Authorization: Bearer sk-xxx`; `X-API-Key: sk-xxx` also works
+- Local option: npm package `crazyrouter-mcp` (stdio) for clients that only run local commands
+
+<Tip>
+Create a separate API key for each client, with its own quota and model restrictions, so you can revoke it independently. Do not put the key in the URL or share a configuration file that contains it.
+</Tip>
+
+## Claude Code
+
+```bash
+claude mcp add --transport http crazyrouter https://crazyrouter.com/v1/mcp \
+  --header "Authorization: Bearer sk-xxx"
+```
+
+Add `--scope user` to use it in every project. After adding it, run `/mcp` in Claude Code to check the connection.
+
+## Cursor
+
+Edit `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` in a project:
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "url": "https://crazyrouter.com/v1/mcp",
+      "headers": { "Authorization": "Bearer sk-xxx" }
+    }
+  }
+}
+```
+
+## Codex
+
+Edit `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.crazyrouter]
+url = "https://crazyrouter.com/v1/mcp"
+bearer_token_env_var = "CRAZYROUTER_API_KEY"
+```
+
+Set the environment variable before starting Codex:
+
+```bash
+export CRAZYROUTER_API_KEY=sk-xxx
+```
+
+You can also add the same configuration from the command line:
+
+```bash
+codex mcp add crazyrouter --url https://crazyrouter.com/v1/mcp --bearer-token-env-var CRAZYROUTER_API_KEY
+```
+
+To keep the key in the configuration file instead, replace `bearer_token_env_var` with `http_headers = { "Authorization" = "Bearer sk-xxx" }`.
+
+## Cherry Studio
+
+1. Open **Settings** → **MCP Servers** → **Add Server**
+2. Choose the type `streamableHttp` (Streamable HTTP)
+3. Set the URL to `https://crazyrouter.com/v1/mcp`
+4. Set the headers to `Authorization=Bearer sk-xxx`
+5. Save and enable it, then pick a model that supports tool calling in a chat
+
+To connect Crazyrouter models themselves in Cherry Studio, see the [Cherry Studio Configuration Guide](/en/integrations/cherry-studio).
+
+## Other clients
+
+Any client that supports Streamable HTTP and custom headers can connect. A common form is below (field names vary by client; check its documentation):
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "type": "http",
+      "url": "https://crazyrouter.com/v1/mcp",
+      "headers": { "Authorization": "Bearer sk-xxx" }
+    }
+  }
+}
+```
+
+Clients that only support local commands (stdio) can use the npm package below.
+
+## npm package (stdio)
+
+`crazyrouter-mcp` 2.0 is a local adapter for the remote MCP server: the server provides the tool list, argument validation and billing, and the package only forwards requests, so both methods expose exactly the same tools. Requires Node.js 22 or later.
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "command": "npx",
+      "args": ["-y", "crazyrouter-mcp@2.0.0"],
+      "env": { "CRAZYROUTER_API_KEY": "sk-xxx" }
+    }
+  }
+}
+```
+
+- `CRAZYROUTER_API_KEY`: required, your Crazyrouter API key
+- `CRAZYROUTER_MCP_URL`: optional, defaults to `https://crazyrouter.com/v1/mcp`; you can also use `https://api.crazyrouter.com/v1/mcp` or `https://cn.crazyrouter.com/v1/mcp`. Only set a trusted HTTPS endpoint, because your key is sent there
+
+Users on npm 1.0.1 can keep that pinned version. Read the migration notes in the npm package README before upgrading.
+
+## Tools and billing
+
+| Tool | Purpose | Billing |
+|------|------|------|
+| `list_models` | List models available to the current key, with filtering and pagination | Free |
+| `get_model_pricing` | Get the published pricing of an available model | Free |
+| `get_balance` | Account balance and the current key's remaining quota (USD) | Free |
+| `chat` | Text chat; some vision models accept image URLs | Billed at model price |
+| `generate_image` | Submit an async image task, with optional reference images | Billed at model price |
+| `generate_video` | Submit an async video task, with first frame, first/last frames or reference images | Billed at model price |
+| `embed_text` | Text embeddings (1–2 short texts per call) | Billed at model price |
+| `text_to_speech` | Short text-to-speech, returns audio | Billed at model price |
+| `check_job` | Status, result and billing state of one task | Free |
+| `check_jobs` | Check up to 20 tasks at once | Free |
+| `list_jobs` | List recent tasks | Free |
+| `wait_job` | Wait up to 10 seconds and return the task's current state | Free |
+| `web_search` | Web search with title, URL, snippet, date and site name | $0.0008625 per successful call × group ratio |
+| `web_fetch` | Fetch a page's title and main text | $0.0008625 per successful call × group ratio |
+
+- The full arguments of each tool are the definitions your client receives from `tools/list`.
+- Generation tools cost the same as calling the corresponding API directly; whether a model can be used depends on the key's model restrictions and group. Image and video tools return a task ID: use `check_job` or `wait_job` for the result instead of submitting again.
+- `web_search`: `query` is required; `count` is 1–50, default 8; with `need_content` set to `true`, each result also includes its page text (up to 4,000 characters each).
+- `web_fetch`: `url` is required, http or https; `max_chars` is 1,000–100,000, default 20,000; longer text is truncated with a note.
+- Each successful web search or page fetch costs $0.0008625 ($0.8625 per 1,000 calls) times your group ratio. Failed calls, searches with no results, pages with no readable text and rate-limited calls are free. Usage logs show them as models `deepseek-search` and `deepseek-fetch`. If your key restricts models, add these two model names to its allow list.
+
+For other ways to use search (DeepSeek format, Tavily-compatible API), see [Web Search & Fetch API](/en/features/web-search-api).
+
+## Connectivity test
+
+```bash
+curl https://crazyrouter.com/v1/mcp \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+A response with `result.tools` means the key and endpoint are correct.
+
+## Common errors
+
+| Symptom | Cause | Fix |
+|------|------|------|
+| HTTP 401 | Key missing, wrong or no longer valid | Check the header and copy the `sk-...` key again |
+| HTTP 403 | The account does not have MCP preview access yet | Wait for general availability, or use the [Web Search & Fetch API](/en/features/web-search-api) |
+| HTTP 429 | Rate limit reached | Wait for `Retry-After` and retry |
+| Tool returns `isError: true` | Invalid arguments, model not allowed by the key, page cannot be fetched, etc. | Adjust the arguments or key settings as the message says |
+| Client asks for an OAuth login | This server only supports an API key header | Use a client that supports custom headers, or the npm package |
+
+This server does not support OAuth, browser authorization or server-initiated messages (a GET request returns 405).
+
+## Related Documents
+
+- [Web Search & Fetch API](/en/features/web-search-api)
+- [Claude Code Configuration Guide](/en/integrations/claude-code)
+- [Codex Configuration Guide](/en/integrations/codex)
+- [Cursor Configuration Guide](/en/integrations/cursor)

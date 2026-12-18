@@ -1,0 +1,241 @@
+---
+title: '联网搜索与网页抓取 API'
+description: '用 Crazyrouter API Key 调用联网搜索和网页抓取：DeepSeek 原格式 /v1/tools、Tavily 兼容接口 /v1/tavily、MCP 工具 web_search 与 web_fetch，按次计费'
+---
+> 内容更新: 2026-12-18
+
+Crazyrouter 提供独立的联网搜索和网页抓取接口，底层为 DeepSeek Search 与 Fetch API。它不依赖聊天模型，适合给 Agent、RAG 流程或自己的程序提供带来源的实时信息。三种入口共用同一个价格、同一套限速和你的 Crazyrouter API Key。
+
+<Note>
+本页讲的是独立的搜索 API。如果你想让 GPT、Claude、Gemini 在对话中自己联网，请看 [Web Search](/features/web-search)。
+</Note>
+
+## 三种入口
+
+| 入口 | 地址 | 适合 |
+|------|------|------|
+| DeepSeek 原格式 | `POST /v1/tools/search`、`POST /v1/tools/fetch` | 直接调用、DeepSeek Harness 等按 DeepSeek 格式请求的工具 |
+| Tavily 兼容接口 | Base URL `https://crazyrouter.com/v1/tavily` | 已经在用 Tavily SDK 或框架集成的代码 |
+| MCP 工具 | `https://crazyrouter.com/v1/mcp` 中的 `web_search`、`web_fetch` | Claude Code、Cursor、Codex 等 MCP 客户端 |
+
+三个入口在 `https://crazyrouter.com`、`https://api.crazyrouter.com`、`https://cn.crazyrouter.com` 下路径相同。鉴权统一使用请求头 `Authorization: Bearer sk-xxx`。
+
+## 计费
+
+- 每次成功调用 **$0.0008625**（每千次 $0.8625），再乘以你的分组倍率。
+- 不扣费：请求失败、搜索无结果、页面没有可读正文、被限速拒绝的调用。
+- Tavily `extract` 按返回了正文的 URL 个数计费，每个 URL 计一次。
+- 消费日志中，搜索显示为模型 `deepseek-search`，抓取显示为 `deepseek-fetch`。
+- 如果 API Key 开启了模型限制，需要把 `deepseek-search`、`deepseek-fetch` 加入允许列表。两者分开控制，只允许 `deepseek-search` 的 Key 只能搜索、不能抓取。
+
+## DeepSeek 原格式
+
+### 搜索
+
+```bash
+curl https://crazyrouter.com/v1/tools/search \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "DeepSeek V3 release notes", "count": 3}'
+```
+
+| 字段 | 说明 |
+|------|------|
+| `query` | 必填，1–10,000 字符，支持 `site:example.com` 等搜索语法 |
+| `count` | 可选，1–50，默认 10 |
+| `need_content` | 可选，`true` 时每条结果附带页面正文 `content` |
+| `ori_question` | 可选，用户原始问题，1–128 字符 |
+| `localization` | 可选，原样透传给上游 |
+
+响应示例（字段由上游原样返回）：
+
+```json
+{
+  "results": [
+    {
+      "title": "DeepSeek-V3 Release | DeepSeek API Docs",
+      "url": "https://api-docs.deepseek.com/news/news1226",
+      "snippet": "...",
+      "summary": "...",
+      "date": "2024-12-25T16:00:00+00:00",
+      "site_name": "DeepSeek",
+      "site_icon": "https://cdn.deepseek.com/site-icons/deepseek.com",
+      "authority": "3",
+      "rerank_score": "1.94"
+    }
+  ]
+}
+```
+
+### 抓取
+
+```bash
+curl https://crazyrouter.com/v1/tools/fetch \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://api-docs.deepseek.com/guides/search/"}'
+```
+
+`url` 必填，最长 8,192 字符，只支持 http 和 https。响应为页面标题和正文：
+
+```json
+{
+  "title": "Search & Fetch | DeepSeek API Docs",
+  "content": "..."
+}
+```
+
+### Python
+
+```python
+import requests
+
+API_KEY = "sk-xxx"
+BASE = "https://crazyrouter.com/v1/tools"
+headers = {"Authorization": f"Bearer {API_KEY}"}
+
+search = requests.post(f"{BASE}/search", headers=headers,
+                       json={"query": "DeepSeek V3 release notes", "count": 3}, timeout=60)
+search.raise_for_status()
+for item in search.json()["results"]:
+    print(item["title"], item["url"])
+
+page = requests.post(f"{BASE}/fetch", headers=headers,
+                     json={"url": "https://api-docs.deepseek.com/guides/search/"}, timeout=60)
+page.raise_for_status()
+print(page.json()["title"])
+```
+
+错误使用 OpenAI 兼容格式 `{"error": {"message", "type", "code"}}`。参数错误返回 400（如 `'count' must be between 1 and 50`），不会请求上游，也不扣费。
+
+## Tavily 兼容接口
+
+把 Tavily 客户端的 Base URL 指向 `https://crazyrouter.com/v1/tavily`，API Key 填 Crazyrouter 的 Key。官方 `tavily-python` SDK 的 `TavilyClient` 和 `AsyncTavilyClient` 都支持 `api_base_url` 参数：
+
+```python
+from tavily import TavilyClient
+
+client = TavilyClient(api_key="sk-xxx", api_base_url="https://crazyrouter.com/v1/tavily")
+results = client.search("latest Go release", max_results=5)
+pages = client.extract(["https://go.dev/doc/"])
+```
+
+```bash
+curl https://crazyrouter.com/v1/tavily/search \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "latest Go release", "max_results": 5}'
+```
+
+旧版 Tavily 客户端把 Key 放在请求体的 `api_key` 字段中，这种写法同样支持。
+
+### 支持的接口
+
+| 接口 | 状态 |
+|------|------|
+| `POST /search` | 支持 |
+| `POST /extract` | 支持，每次最多 20 个 URL |
+| `/crawl`、`/map`、`/research`、`/usage`、`/feedback` | 不支持，返回 HTTP 400 和说明 |
+
+### `/search` 请求字段
+
+| 字段 | 支持情况 |
+|------|----------|
+| `query` | 支持（必填） |
+| `max_results` | 支持，默认 5，大于 20 按 20 处理，小于 1 返回错误 |
+| `include_raw_content` | 支持，`true`、`"markdown"`、`"text"` 都在 `raw_content` 中返回纯文本正文 |
+| `include_domains` | 支持，结果只保留这些域名及其子域名；只填一个域名时会用 `site:` 限定搜索 |
+| `exclude_domains` | 支持，去掉这些域名及其子域名的结果 |
+| `include_favicon` | 支持，来源有图标时返回 |
+| `include_answer` | 接受，`answer` 恒为 `null`（不生成答案） |
+| `include_images`、`include_image_descriptions` | 接受，`images` 恒为 `[]` |
+| `search_depth`、`topic`、`time_range`、`days`、`start_date`、`end_date`、`country`、`chunks_per_source` 等 | 接受但忽略 |
+
+域名过滤在搜索之后进行，返回条数可能少于 `max_results`；结果全部被过滤掉的搜索不扣费。
+
+### `/search` 响应
+
+```json
+{
+  "query": "latest Go release",
+  "follow_up_questions": null,
+  "answer": null,
+  "images": [],
+  "results": [
+    {
+      "title": "...",
+      "url": "https://...",
+      "content": "short snippet",
+      "score": 2.43,
+      "raw_content": null,
+      "published_date": "2026-06-01T00:00:00+00:00"
+    }
+  ],
+  "response_time": 0.62,
+  "request_id": "..."
+}
+```
+
+- `content` 是搜索摘要片段。
+- `score` 是搜索引擎的相关度分数，不像 Tavily 那样限定在 0–1，数值越大越相关。
+- 来源有日期时返回 `published_date`；`favicon` 只在 `include_favicon` 时返回。
+
+### `/extract`
+
+请求字段 `urls` 可以是单个 URL 或最多 20 个 URL 的数组；`extract_depth`、`format`、`include_images`、`timeout`、`query`、`chunks_per_source` 接受但忽略。
+
+```json
+{
+  "results": [{ "url": "https://go.dev/doc/", "raw_content": "page text...", "images": [] }],
+  "failed_results": [{ "url": "https://example.invalid/", "error": "failed to fetch URL ..." }],
+  "response_time": 1.8,
+  "request_id": "..."
+}
+```
+
+URL 逐个抓取，重复的 URL 只抓一次。中途因限速或余额不足停止时，剩余 URL 列入 `failed_results` 且不扣费。
+
+### 错误码
+
+错误格式与 Tavily 一致：`{"detail": {"error": "message"}}`。
+
+| HTTP | 含义 |
+|------|------|
+| 400 | 请求无效，或接口不支持 |
+| 401 | 缺少 Key 或 Key 无效 |
+| 403 | Key 不允许 `deepseek-search` / `deepseek-fetch`、IP 不在白名单或账户被禁用 |
+| 429 | 触发限速，见 `Retry-After` |
+| 432 | 账户余额不足 |
+| 433 | 该 API Key 自身额度用尽 |
+| 5xx | 上游暂时异常，稍后重试 |
+
+## MCP 工具
+
+MCP 地址 `https://crazyrouter.com/v1/mcp` 提供 `web_search` 和 `web_fetch` 两个工具，客户端配置方法见 [Crazyrouter MCP 服务](/integrations/mcp-server)。
+
+| 工具 | 参数 | 返回 |
+|------|------|------|
+| `web_search` | `query`（必填）、`count`（1–50，默认 8）、`need_content`（默认 false） | 每条结果的标题、链接、站点名、日期、摘要；`need_content` 时附带正文，每条最多 4,000 字符、合计最多 40,000 字符 |
+| `web_fetch` | `url`（必填）、`max_chars`（1,000–100,000，默认 20,000） | 页面标题和正文，超出 `max_chars` 时截断并给出全文长度 |
+
+工具结果同时包含给模型读的文本和 `structuredContent`，其中 `billed` 表示本次是否扣费。参数错误、页面无法抓取等问题以 `isError: true` 的工具结果返回，模型可以据此调整；Key 无效返回 HTTP 401，限速返回 HTTP 429。
+
+## 限速
+
+搜索和抓取按账户分别限速，三个入口共享额度。默认每个账户每秒 10 次搜索、5 次抓取，每分钟 300 次搜索、120 次抓取。超限时返回 HTTP 429 和 `Retry-After`（秒），请等待后重试；被限速的调用不扣费。Tavily 多 URL `extract` 达到每秒上限时会等到下一秒继续，而不是直接失败。
+
+## 常见问题
+
+### 和模型自带的联网搜索有什么区别？
+
+[Web Search](/features/web-search) 是让聊天模型在生成回答时自己搜索，费用按模型计。本页接口只返回搜索结果或网页正文，由你的程序或 Agent 决定如何使用，按次计费。
+
+### 搜索没有结果会扣费吗？
+
+不会。返回空结果、页面没有正文、请求失败或被限速时都不扣费。
+
+## 相关文档
+
+- [Crazyrouter MCP 服务](/integrations/mcp-server)
+- [Web Search](/features/web-search)
+- [工具调用](/features/tool-calling)

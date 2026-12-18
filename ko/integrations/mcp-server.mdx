@@ -1,0 +1,179 @@
+---
+title: 'Crazyrouter MCP 서버'
+description: '원격 MCP 주소 /v1/mcp 또는 npm stdio 패키지로 Claude Code, Cursor, Codex, Cherry Studio 등에서 Crazyrouter의 모델, 생성 작업, 웹 검색, 웹 페이지 가져오기를 도구로 사용합니다'
+---
+> 내용 업데이트: 2026-12-18
+
+{/* mcp-preview-notice: MCP가 모든 계정에 공개되면 아래 Warning 블록을 삭제 */}
+<Warning>
+MCP 서버는 현재 미리보기 단계이며 아직 모든 계정에 공개되지 않았습니다. 권한이 없는 계정은 HTTP 403을 받습니다.
+</Warning>
+
+Crazyrouter MCP 서버는 자주 쓰는 기능을 MCP 도구로 제공합니다. 모델과 가격 조회, 잔액 조회, 채팅, 이미지 생성, 동영상 생성, 텍스트 임베딩, 음성 합성, 비동기 작업 조회, 그리고 웹 검색과 웹 페이지 가져오기입니다. MCP 클라이언트를 연결하면 모델이 이 도구를 직접 호출할 수 있으며, 호출에는 평소처럼 API Key의 권한, 할당량, 과금이 적용됩니다.
+
+## 개요
+
+- 원격 주소: `https://crazyrouter.com/v1/mcp`
+- 함께 사용 가능: `https://api.crazyrouter.com/v1/mcp`, `https://cn.crazyrouter.com/v1/mcp` (동아시아에서는 `cn.` 권장)
+- 전송 방식: Streamable HTTP (POST마다 JSON-RPC 메시지 1개, 세션 없음)
+- 인증: 헤더 `Authorization: Bearer sk-xxx`, `X-API-Key: sk-xxx`도 지원
+- 로컬 방식: npm 패키지 `crazyrouter-mcp` (stdio), 로컬 명령만 지원하는 클라이언트용
+
+<Tip>
+클라이언트마다 API Key를 따로 만들고 할당량과 모델 제한을 개별로 설정하면 따로 비활성화할 수 있습니다. Key를 URL에 넣거나 Key가 포함된 설정 파일을 공유하지 마세요.
+</Tip>
+
+## Claude Code
+
+```bash
+claude mcp add --transport http crazyrouter https://crazyrouter.com/v1/mcp \
+  --header "Authorization: Bearer sk-xxx"
+```
+
+`--scope user`를 추가하면 모든 프로젝트에서 사용할 수 있습니다. 추가한 뒤 Claude Code에서 `/mcp`를 실행해 연결 상태를 확인하세요.
+
+## Cursor
+
+`~/.cursor/mcp.json`(전역) 또는 프로젝트의 `.cursor/mcp.json`을 편집합니다:
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "url": "https://crazyrouter.com/v1/mcp",
+      "headers": { "Authorization": "Bearer sk-xxx" }
+    }
+  }
+}
+```
+
+## Codex
+
+`~/.codex/config.toml`을 편집합니다:
+
+```toml
+[mcp_servers.crazyrouter]
+url = "https://crazyrouter.com/v1/mcp"
+bearer_token_env_var = "CRAZYROUTER_API_KEY"
+```
+
+Codex를 시작하기 전에 환경 변수를 설정합니다:
+
+```bash
+export CRAZYROUTER_API_KEY=sk-xxx
+```
+
+같은 설정을 명령으로 추가할 수도 있습니다:
+
+```bash
+codex mcp add crazyrouter --url https://crazyrouter.com/v1/mcp --bearer-token-env-var CRAZYROUTER_API_KEY
+```
+
+Key를 설정 파일에 직접 넣으려면 `bearer_token_env_var`를 `http_headers = { "Authorization" = "Bearer sk-xxx" }`로 바꾸세요.
+
+## Cherry Studio
+
+1. **설정** → **MCP 서버** → **서버 추가**를 엽니다
+2. 유형으로 `streamableHttp` (Streamable HTTP)를 선택합니다
+3. URL에 `https://crazyrouter.com/v1/mcp`를 입력합니다
+4. 요청 헤더에 `Authorization=Bearer sk-xxx`를 입력합니다
+5. 저장하고 활성화한 뒤, 채팅에서 도구 호출을 지원하는 모델을 선택하면 사용할 수 있습니다
+
+Cherry Studio에서 Crazyrouter 모델 자체를 연결하는 방법은 [Cherry Studio 설정 튜토리얼](/ko/integrations/cherry-studio)을 참고하세요.
+
+## 기타 클라이언트
+
+Streamable HTTP와 사용자 지정 헤더를 지원하는 클라이언트라면 연결할 수 있습니다. 일반적인 작성 예는 다음과 같습니다(필드 이름은 클라이언트 문서를 따르세요):
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "type": "http",
+      "url": "https://crazyrouter.com/v1/mcp",
+      "headers": { "Authorization": "Bearer sk-xxx" }
+    }
+  }
+}
+```
+
+로컬 명령(stdio)만 지원하는 클라이언트는 아래 npm 방식을 사용하세요.
+
+## npm 패키지 (stdio)
+
+`crazyrouter-mcp` 2.0은 원격 MCP의 로컬 어댑터입니다. 도구 목록, 인자 검증, 과금은 서버가 담당하고 패키지는 전달만 하므로 두 방식의 도구는 완전히 같습니다. Node.js 22 이상이 필요합니다.
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "command": "npx",
+      "args": ["-y", "crazyrouter-mcp@2.0.0"],
+      "env": { "CRAZYROUTER_API_KEY": "sk-xxx" }
+    }
+  }
+}
+```
+
+- `CRAZYROUTER_API_KEY`: 필수, Crazyrouter API Key
+- `CRAZYROUTER_MCP_URL`: 선택, 기본값 `https://crazyrouter.com/v1/mcp`. `https://api.crazyrouter.com/v1/mcp` 또는 `https://cn.crazyrouter.com/v1/mcp`로 바꿀 수도 있습니다. Key가 이 주소로 전송되므로 신뢰할 수 있는 HTTPS 주소만 입력하세요
+
+npm 1.0.1 사용자는 해당 버전을 고정해 계속 사용할 수 있습니다. 업그레이드 전에 npm 패키지 README의 마이그레이션 안내를 읽어 보세요.
+
+## 도구 목록과 과금
+
+| 도구 | 용도 | 과금 |
+|------|------|------|
+| `list_models` | 현재 Key로 사용할 수 있는 모델 목록 (필터와 페이지 나누기 지원) | 무료 |
+| `get_model_pricing` | 사용 가능한 모델의 공개 가격 조회 | 무료 |
+| `get_balance` | 계정 잔액과 현재 Key의 남은 할당량 (USD) | 무료 |
+| `chat` | 텍스트 채팅, 일부 비전 모델은 이미지 URL 지원 | 모델 가격으로 과금 |
+| `generate_image` | 비동기 이미지 생성 작업 제출, 참조 이미지 지원 | 모델 가격으로 과금 |
+| `generate_video` | 비동기 동영상 작업 제출, 첫 프레임·첫/마지막 프레임·참조 이미지 지원 | 모델 가격으로 과금 |
+| `embed_text` | 텍스트 임베딩 (호출당 짧은 텍스트 1~2개) | 모델 가격으로 과금 |
+| `text_to_speech` | 짧은 텍스트 음성 합성, 오디오 반환 | 모델 가격으로 과금 |
+| `check_job` | 작업 1개의 상태, 결과, 과금 상태 조회 | 무료 |
+| `check_jobs` | 최대 20개 작업을 한 번에 조회 | 무료 |
+| `list_jobs` | 최근 작업 목록 | 무료 |
+| `wait_job` | 최대 10초 기다린 뒤 작업의 현재 상태 반환 | 무료 |
+| `web_search` | 웹 검색, 제목·링크·요약·날짜·사이트 이름 반환 | 성공 1회 $0.0008625 × 그룹 배율 |
+| `web_fetch` | 웹 페이지 제목과 본문 가져오기 | 성공 1회 $0.0008625 × 그룹 배율 |
+
+- 각 도구의 전체 인자는 클라이언트가 `tools/list`로 받는 정의를 따릅니다.
+- 생성 도구의 가격은 해당 API를 직접 호출할 때와 같으며, 모델 사용 가능 여부는 Key의 모델 제한과 그룹에 따라 결정됩니다. 이미지·동영상 도구는 작업 ID를 반환하므로 다시 제출하지 말고 `check_job` 또는 `wait_job`으로 결과를 확인하세요.
+- `web_search`: `query`는 필수, `count`는 1~50이며 기본값 8, `need_content`가 `true`이면 각 결과의 본문도 반환합니다(결과당 최대 4,000자).
+- `web_fetch`: `url`은 필수이며 http 또는 https, `max_chars`는 1,000~100,000이며 기본값 20,000, 초과분은 잘리고 안내가 표시됩니다.
+- 웹 검색과 웹 페이지 가져오기는 성공한 호출마다 $0.0008625(1,000회당 $0.8625)에 그룹 배율을 곱한 금액이 과금됩니다. 실패, 결과 없음, 본문 없는 페이지, 속도 제한으로 거부된 호출은 과금되지 않습니다. 사용 로그에는 모델 `deepseek-search`와 `deepseek-fetch`로 표시됩니다. Key에 모델 제한을 켜 두었다면 이 두 모델 이름을 허용 목록에 추가하세요.
+
+다른 검색 연동 방식(DeepSeek 원본 형식, Tavily 호환 API)은 [웹 검색 및 웹 페이지 가져오기 API](/ko/features/web-search-api)를 참고하세요.
+
+## 연결 테스트
+
+```bash
+curl https://crazyrouter.com/v1/mcp \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+`result.tools`가 반환되면 Key와 주소가 올바른 것입니다.
+
+## 자주 발생하는 오류
+
+| 증상 | 원인 | 해결 |
+|------|------|------|
+| HTTP 401 | Key가 없거나 틀렸거나 만료됨 | 헤더를 확인하고 `sk-...`를 다시 복사 |
+| HTTP 403 | 계정에 MCP 미리보기가 아직 열리지 않음 | 공개를 기다리거나 [웹 검색 및 웹 페이지 가져오기 API](/ko/features/web-search-api) 사용 |
+| HTTP 429 | 속도 제한 도달 | `Retry-After`만큼 기다린 뒤 재시도 |
+| 도구가 `isError: true` 반환 | 인자 오류, Key 허용 목록에 없는 모델, 가져올 수 없는 페이지 등 | 안내 메시지에 따라 인자나 Key 설정 수정 |
+| 클라이언트가 OAuth 로그인을 요구 | 이 서버는 API Key 헤더만 지원 | 사용자 지정 헤더를 지원하는 클라이언트나 npm 방식 사용 |
+
+이 서버는 OAuth, 브라우저 인증, 서버 측 푸시를 지원하지 않습니다(GET 요청에는 405를 반환합니다).
+
+## 관련 문서
+
+- [웹 검색 및 웹 페이지 가져오기 API](/ko/features/web-search-api)
+- [Claude Code 설정 가이드](/ko/integrations/claude-code)
+- [OpenAI Codex CLI 설정 가이드](/ko/integrations/codex)
+- [Cursor 설정 가이드](/ko/integrations/cursor)

@@ -1,0 +1,179 @@
+---
+title: 'Crazyrouter MCP サーバー'
+description: 'リモート MCP エンドポイント /v1/mcp または npm の stdio パッケージで、Claude Code、Cursor、Codex、Cherry Studio などから Crazyrouter のモデル、生成タスク、Web 検索、ページ取得をツールとして利用します'
+---
+> 内容更新日: 2026-12-18
+
+{/* mcp-preview-notice: MCP を全アカウントに公開したら下の Warning ブロックを削除 */}
+<Warning>
+MCP サーバーは現在プレビュー中で、まだすべてのアカウントには公開されていません。利用できないアカウントでは HTTP 403 が返ります。
+</Warning>
+
+Crazyrouter MCP サーバーは、よく使う機能を MCP ツールとして提供します。モデルと価格の確認、残高確認、チャット、画像生成、動画生成、テキスト埋め込み、音声合成、非同期タスクの確認、そして Web 検索とページ取得です。MCP クライアントを接続すると、モデルがこれらのツールを直接呼び出せます。呼び出しには通常どおり API キーの権限、クォータ、課金が適用されます。
+
+## 概要
+
+- リモートエンドポイント：`https://crazyrouter.com/v1/mcp`
+- 同じく利用可能：`https://api.crazyrouter.com/v1/mcp`、`https://cn.crazyrouter.com/v1/mcp`（東アジアでは `cn.` を推奨）
+- トランスポート：Streamable HTTP（POST ごとに JSON-RPC メッセージ 1 件、セッションなし）
+- 認証：ヘッダー `Authorization: Bearer sk-xxx`、`X-API-Key: sk-xxx` も可
+- ローカル方式：npm パッケージ `crazyrouter-mcp`（stdio）。ローカルコマンドしか使えないクライアント向け
+
+<Tip>
+クライアントごとに API キーを分けて作成し、クォータとモデル制限を個別に設定すると、個別に無効化できます。キーを URL に含めたり、キー入りの設定ファイルを共有したりしないでください。
+</Tip>
+
+## Claude Code
+
+```bash
+claude mcp add --transport http crazyrouter https://crazyrouter.com/v1/mcp \
+  --header "Authorization: Bearer sk-xxx"
+```
+
+`--scope user` を付けるとすべてのプロジェクトで使えます。追加後、Claude Code で `/mcp` を実行して接続状態を確認してください。
+
+## Cursor
+
+`~/.cursor/mcp.json`（グローバル）またはプロジェクト内の `.cursor/mcp.json` を編集します：
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "url": "https://crazyrouter.com/v1/mcp",
+      "headers": { "Authorization": "Bearer sk-xxx" }
+    }
+  }
+}
+```
+
+## Codex
+
+`~/.codex/config.toml` を編集します：
+
+```toml
+[mcp_servers.crazyrouter]
+url = "https://crazyrouter.com/v1/mcp"
+bearer_token_env_var = "CRAZYROUTER_API_KEY"
+```
+
+Codex を起動する前に環境変数を設定します：
+
+```bash
+export CRAZYROUTER_API_KEY=sk-xxx
+```
+
+同じ設定はコマンドでも追加できます：
+
+```bash
+codex mcp add crazyrouter --url https://crazyrouter.com/v1/mcp --bearer-token-env-var CRAZYROUTER_API_KEY
+```
+
+キーを設定ファイルに直接書く場合は、`bearer_token_env_var` を `http_headers = { "Authorization" = "Bearer sk-xxx" }` に置き換えてください。
+
+## Cherry Studio
+
+1. **設定** → **MCP サーバー** → **サーバーを追加** を開きます
+2. タイプに `streamableHttp`（Streamable HTTP）を選びます
+3. URL に `https://crazyrouter.com/v1/mcp` を入力します
+4. ヘッダーに `Authorization=Bearer sk-xxx` を入力します
+5. 保存して有効化し、チャットでツール呼び出しに対応したモデルを選べば利用できます
+
+Cherry Studio で Crazyrouter のモデル自体を接続する方法は [Cherry Studio 設定チュートリアル](/jp/integrations/cherry-studio) を参照してください。
+
+## その他のクライアント
+
+Streamable HTTP とカスタムヘッダーに対応したクライアントなら接続できます。一般的な書き方は次のとおりです（フィールド名はクライアントのドキュメントに従ってください）：
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "type": "http",
+      "url": "https://crazyrouter.com/v1/mcp",
+      "headers": { "Authorization": "Bearer sk-xxx" }
+    }
+  }
+}
+```
+
+ローカルコマンド（stdio）しか使えないクライアントは、次の npm 方式を使ってください。
+
+## npm パッケージ（stdio）
+
+`crazyrouter-mcp` 2.0 はリモート MCP のローカルアダプターです。ツール一覧、引数の検証、課金はサーバー側が担い、パッケージは転送だけを行うため、どちらの方式でもツールはまったく同じです。Node.js 22 以降が必要です。
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "command": "npx",
+      "args": ["-y", "crazyrouter-mcp@2.0.0"],
+      "env": { "CRAZYROUTER_API_KEY": "sk-xxx" }
+    }
+  }
+}
+```
+
+- `CRAZYROUTER_API_KEY`：必須。Crazyrouter の API キー
+- `CRAZYROUTER_MCP_URL`：任意。既定値は `https://crazyrouter.com/v1/mcp`。`https://api.crazyrouter.com/v1/mcp` や `https://cn.crazyrouter.com/v1/mcp` も指定できます。キーはこのアドレスに送信されるため、信頼できる HTTPS アドレスだけを指定してください
+
+npm 1.0.1 を使っている場合はそのバージョンに固定したまま使えます。アップグレード前に npm パッケージの README にある移行説明を確認してください。
+
+## ツール一覧と課金
+
+| ツール | 用途 | 課金 |
+|------|------|------|
+| `list_models` | 現在のキーで使えるモデルを一覧表示（絞り込み・ページ分割可） | 無料 |
+| `get_model_pricing` | 利用可能なモデルの公開価格を確認 | 無料 |
+| `get_balance` | アカウント残高と現在のキーの残りクォータ（USD） | 無料 |
+| `chat` | テキストチャット。一部のビジョンモデルは画像 URL に対応 | モデル価格で課金 |
+| `generate_image` | 非同期の画像生成タスクを送信（参照画像可） | モデル価格で課金 |
+| `generate_video` | 非同期の動画タスクを送信（先頭フレーム、先頭・末尾フレーム、参照画像に対応） | モデル価格で課金 |
+| `embed_text` | テキスト埋め込み（1 回あたり短いテキスト 1～2 件） | モデル価格で課金 |
+| `text_to_speech` | 短いテキストの音声合成。音声を返します | モデル価格で課金 |
+| `check_job` | 1 件のタスクの状態、結果、課金状態を確認 | 無料 |
+| `check_jobs` | 最大 20 件のタスクをまとめて確認 | 無料 |
+| `list_jobs` | 最近のタスクを一覧表示 | 無料 |
+| `wait_job` | 最大 10 秒待ってタスクの現在の状態を返す | 無料 |
+| `web_search` | Web 検索。タイトル、URL、スニペット、日付、サイト名を返す | 成功 1 回 $0.0008625 × グループ倍率 |
+| `web_fetch` | ページのタイトルと本文を取得 | 成功 1 回 $0.0008625 × グループ倍率 |
+
+- 各ツールの完全な引数は、クライアントが `tools/list` で取得する定義に従います。
+- 生成系ツールの価格は対応する API を直接呼ぶ場合と同じです。モデルを使えるかどうかはキーのモデル制限とグループで決まります。画像・動画ツールはタスク ID を返すので、再送信せずに `check_job` または `wait_job` で結果を確認してください。
+- `web_search`：`query` は必須。`count` は 1～50、既定 8。`need_content` を `true` にすると各結果の本文も返します（1 件あたり最大 4,000 文字）。
+- `web_fetch`：`url` は必須で http または https。`max_chars` は 1,000～100,000、既定 20,000。超えた部分は切り詰められ、その旨が示されます。
+- Web 検索とページ取得は成功 1 回あたり $0.0008625（1,000 回あたり $0.8625）にグループ倍率を掛けた額が課金されます。失敗、結果なし、本文のないページ、レート制限で拒否された呼び出しは課金されません。利用ログにはモデル `deepseek-search` と `deepseek-fetch` として表示されます。キーでモデル制限を有効にしている場合は、この 2 つのモデル名を許可リストに追加してください。
+
+ほかの検索の使い方（DeepSeek 形式、Tavily 互換 API）は [Web 検索・ページ取得 API](/jp/features/web-search-api) を参照してください。
+
+## 接続テスト
+
+```bash
+curl https://crazyrouter.com/v1/mcp \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+`result.tools` が返ればキーとアドレスは正しく設定されています。
+
+## よくあるエラー
+
+| 症状 | 原因 | 対処 |
+|------|------|------|
+| HTTP 401 | キーがない、誤っている、または無効 | ヘッダーを確認し、`sk-...` をコピーし直す |
+| HTTP 403 | アカウントで MCP プレビューがまだ有効になっていない | 公開を待つか、[Web 検索・ページ取得 API](/jp/features/web-search-api) を使う |
+| HTTP 429 | レート制限に達した | `Retry-After` の秒数だけ待って再試行 |
+| ツールが `isError: true` を返す | 引数が無効、モデルがキーの許可リストにない、ページを取得できない など | メッセージに従って引数やキーの設定を修正 |
+| クライアントが OAuth ログインを求める | このサーバーは API キーのヘッダーのみ対応 | カスタムヘッダー対応のクライアントか npm 方式を使う |
+
+このサーバーは OAuth、ブラウザー認可、サーバーからのプッシュに対応していません（GET リクエストには 405 を返します）。
+
+## 関連ドキュメント
+
+- [Web 検索・ページ取得 API](/jp/features/web-search-api)
+- [Claude Code 設定ガイド](/jp/integrations/claude-code)
+- [OpenAI Codex CLI 設定ガイド](/jp/integrations/codex)
+- [Cursor 設定チュートリアル](/jp/integrations/cursor)

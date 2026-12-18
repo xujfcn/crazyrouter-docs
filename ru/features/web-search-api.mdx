@@ -1,0 +1,241 @@
+---
+title: 'API веб-поиска и загрузки страниц'
+description: 'Веб-поиск и загрузка страниц с API-ключом Crazyrouter: формат DeepSeek /v1/tools, совместимый с Tavily /v1/tavily и MCP-инструменты web_search и web_fetch, оплата за вызов'
+---
+> Обновление содержания: 2026-12-18
+
+Crazyrouter предоставляет отдельные API веб-поиска и загрузки страниц на основе DeepSeek Search и Fetch API. Они не зависят от чат-модели и подходят агентам, RAG-конвейерам и вашим программам, которым нужна актуальная информация с источниками. Все три точки входа используют одну цену, общие лимиты и ваш API-ключ Crazyrouter.
+
+<Note>
+На этой странице описан отдельный API поиска. Если вы хотите, чтобы GPT, Claude или Gemini сами искали в интернете во время диалога, см. [Веб-поиск](/ru/features/web-search).
+</Note>
+
+## Три точки входа
+
+| Точка входа | Адрес | Для чего |
+|------|------|------|
+| Формат DeepSeek | `POST /v1/tools/search`, `POST /v1/tools/fetch` | Прямые вызовы, DeepSeek Harness и другие инструменты с форматом DeepSeek |
+| API, совместимый с Tavily | Base URL `https://crazyrouter.com/v1/tavily` | Код, который уже использует Tavily SDK или интеграцию во фреймворке |
+| MCP-инструменты | `web_search` и `web_fetch` по адресу `https://crazyrouter.com/v1/mcp` | Claude Code, Cursor, Codex и другие MCP-клиенты |
+
+Все три точки входа доступны по тем же путям на `https://crazyrouter.com`, `https://api.crazyrouter.com` и `https://cn.crazyrouter.com`. Аутентификация — заголовок `Authorization: Bearer sk-xxx`.
+
+## Тарификация
+
+- **$0.0008625 за успешный вызов** ($0.8625 за 1,000 вызовов), умноженные на коэффициент вашей группы.
+- Бесплатно: неудачные запросы, поиски без результатов, страницы без читаемого текста и вызовы, отклонённые лимитом частоты.
+- Запрос Tavily `extract` оплачивается один раз за каждый URL, для которого получен текст.
+- В журнале использования поиск отображается как модель `deepseek-search`, загрузка — как `deepseek-fetch`.
+- Если у API-ключа включены ограничения моделей, добавьте `deepseek-search` и `deepseek-fetch` в список разрешённых. Они управляются отдельно: ключ, разрешающий только `deepseek-search`, может искать, но не загружать страницы.
+
+## Формат DeepSeek
+
+### Поиск
+
+```bash
+curl https://crazyrouter.com/v1/tools/search \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "DeepSeek V3 release notes", "count": 3}'
+```
+
+| Поле | Описание |
+|------|------|
+| `query` | Обязательно, 1–10,000 символов; поддерживаются операторы поиска, например `site:example.com` |
+| `count` | Необязательно, 1–50, по умолчанию 10 |
+| `need_content` | Необязательно; при `true` каждый результат содержит текст страницы в `content` |
+| `ori_question` | Необязательно, исходный вопрос пользователя, 1–128 символов |
+| `localization` | Необязательно, передаётся вышестоящему сервису без изменений |
+
+Пример ответа (поля возвращаются в том виде, в каком их прислал вышестоящий сервис):
+
+```json
+{
+  "results": [
+    {
+      "title": "DeepSeek-V3 Release | DeepSeek API Docs",
+      "url": "https://api-docs.deepseek.com/news/news1226",
+      "snippet": "...",
+      "summary": "...",
+      "date": "2024-12-25T16:00:00+00:00",
+      "site_name": "DeepSeek",
+      "site_icon": "https://cdn.deepseek.com/site-icons/deepseek.com",
+      "authority": "3",
+      "rerank_score": "1.94"
+    }
+  ]
+}
+```
+
+### Загрузка страницы
+
+```bash
+curl https://crazyrouter.com/v1/tools/fetch \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://api-docs.deepseek.com/guides/search/"}'
+```
+
+`url` обязателен, до 8,192 символов, только http и https. Ответ содержит заголовок и основной текст страницы:
+
+```json
+{
+  "title": "Search & Fetch | DeepSeek API Docs",
+  "content": "..."
+}
+```
+
+### Python
+
+```python
+import requests
+
+API_KEY = "sk-xxx"
+BASE = "https://crazyrouter.com/v1/tools"
+headers = {"Authorization": f"Bearer {API_KEY}"}
+
+search = requests.post(f"{BASE}/search", headers=headers,
+                       json={"query": "DeepSeek V3 release notes", "count": 3}, timeout=60)
+search.raise_for_status()
+for item in search.json()["results"]:
+    print(item["title"], item["url"])
+
+page = requests.post(f"{BASE}/fetch", headers=headers,
+                     json={"url": "https://api-docs.deepseek.com/guides/search/"}, timeout=60)
+page.raise_for_status()
+print(page.json()["title"])
+```
+
+Ошибки возвращаются в формате, совместимом с OpenAI: `{"error": {"message", "type", "code"}}`. При неверных аргументах возвращается 400 (например, `'count' must be between 1 and 50`), без обращения к вышестоящему сервису и без списания.
+
+## API, совместимый с Tavily
+
+Укажите в клиенте Tavily Base URL `https://crazyrouter.com/v1/tavily`, а в качестве API-ключа — ключ Crazyrouter. В официальном SDK `tavily-python` и `TavilyClient`, и `AsyncTavilyClient` принимают аргумент `api_base_url`:
+
+```python
+from tavily import TavilyClient
+
+client = TavilyClient(api_key="sk-xxx", api_base_url="https://crazyrouter.com/v1/tavily")
+results = client.search("latest Go release", max_results=5)
+pages = client.extract(["https://go.dev/doc/"])
+```
+
+```bash
+curl https://crazyrouter.com/v1/tavily/search \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "latest Go release", "max_results": 5}'
+```
+
+Старые клиенты Tavily передают ключ в поле `api_key` тела запроса — такой вариант тоже поддерживается.
+
+### Поддерживаемые эндпоинты
+
+| Эндпоинт | Статус |
+|------|------|
+| `POST /search` | Поддерживается |
+| `POST /extract` | Поддерживается, до 20 URL за запрос |
+| `/crawl`, `/map`, `/research`, `/usage`, `/feedback` | Не поддерживаются: HTTP 400 с пояснением |
+
+### Поля запроса `/search`
+
+| Поле | Поддержка |
+|------|----------|
+| `query` | Поддерживается (обязательно) |
+| `max_results` | Поддерживается. По умолчанию 5; значения больше 20 уменьшаются до 20, меньше 1 — ошибка |
+| `include_raw_content` | Поддерживается: `true`, `"markdown"` и `"text"` возвращают простой текст страницы в `raw_content` |
+| `include_domains` | Поддерживается. Результаты ограничиваются этими доменами и их поддоменами; если домен один, сам поиск ограничивается через `site:` |
+| `exclude_domains` | Поддерживается. Результаты с этих доменов и их поддоменов удаляются |
+| `include_favicon` | Поддерживается, если у источника есть значок |
+| `include_answer` | Принимается; `answer` всегда `null` (ответ не генерируется) |
+| `include_images`, `include_image_descriptions` | Принимаются; `images` всегда `[]` |
+| `search_depth`, `topic`, `time_range`, `days`, `start_date`, `end_date`, `country`, `chunks_per_source` и другие | Принимаются и игнорируются |
+
+Фильтры доменов применяются после поиска, поэтому результатов может быть меньше `max_results`. Поиск, все результаты которого отфильтрованы, не оплачивается.
+
+### Ответ `/search`
+
+```json
+{
+  "query": "latest Go release",
+  "follow_up_questions": null,
+  "answer": null,
+  "images": [],
+  "results": [
+    {
+      "title": "...",
+      "url": "https://...",
+      "content": "short snippet",
+      "score": 2.43,
+      "raw_content": null,
+      "published_date": "2026-06-01T00:00:00+00:00"
+    }
+  ],
+  "response_time": 0.62,
+  "request_id": "..."
+}
+```
+
+- `content` — фрагмент из поисковой выдачи.
+- `score` — оценка релевантности поисковой системы. В отличие от Tavily она не ограничена диапазоном 0–1; чем больше, тем релевантнее.
+- `published_date` возвращается, если у источника есть дата; `favicon` — только при `include_favicon`.
+
+### `/extract`
+
+Поле `urls` принимает один URL или массив до 20 URL. `extract_depth`, `format`, `include_images`, `timeout`, `query` и `chunks_per_source` принимаются и игнорируются.
+
+```json
+{
+  "results": [{ "url": "https://go.dev/doc/", "raw_content": "page text...", "images": [] }],
+  "failed_results": [{ "url": "https://example.invalid/", "error": "failed to fetch URL ..." }],
+  "response_time": 1.8,
+  "request_id": "..."
+}
+```
+
+URL загружаются по очереди, повторяющиеся URL загружаются один раз. Если запрос остановлен на середине из-за лимита частоты или нехватки баланса, оставшиеся URL попадают в `failed_results` и не оплачиваются.
+
+### Коды ошибок
+
+Ошибки в формате Tavily: `{"detail": {"error": "message"}}`.
+
+| HTTP | Значение |
+|------|------|
+| 400 | Неверный запрос или неподдерживаемый эндпоинт |
+| 401 | Ключ отсутствует или недействителен |
+| 403 | Ключ не разрешает `deepseek-search` / `deepseek-fetch`, IP не в списке разрешённых или аккаунт отключён |
+| 429 | Лимит частоты; см. `Retry-After` |
+| 432 | Баланс аккаунта исчерпан |
+| 433 | Исчерпана квота самого API-ключа |
+| 5xx | Временная проблема вышестоящего сервиса; повторите позже |
+
+## MCP-инструменты
+
+MCP-адрес `https://crazyrouter.com/v1/mcp` предоставляет инструменты `web_search` и `web_fetch`. Настройка клиентов описана в разделе [MCP-сервер Crazyrouter](/ru/integrations/mcp-server).
+
+| Инструмент | Аргументы | Возвращает |
+|------|------|------|
+| `web_search` | `query` (обязательно), `count` (1–50, по умолчанию 8), `need_content` (по умолчанию false) | Заголовок, URL, название сайта, дату и фрагмент для каждого результата; при `need_content` также текст страницы — до 4,000 символов на результат и до 40,000 всего |
+| `web_fetch` | `url` (обязательно), `max_chars` (1,000–100,000, по умолчанию 20,000) | Заголовок и основной текст страницы; текст длиннее `max_chars` обрезается с указанием полной длины |
+
+Результат инструмента содержит текст для модели и `structuredContent`, где `billed` показывает, был ли вызов оплачен. Неверные аргументы, недоступные страницы и похожие проблемы возвращаются как результат инструмента с `isError: true`, чтобы модель могла отреагировать. Неверный ключ даёт HTTP 401, превышение лимита — HTTP 429.
+
+## Лимиты
+
+Поиск и загрузка страниц ограничиваются отдельно для каждого аккаунта, лимиты общие для всех трёх точек входа. По умолчанию аккаунту доступно 10 поисков и 5 загрузок в секунду, 300 поисков и 120 загрузок в минуту. При превышении возвращается HTTP 429 с `Retry-After` (в секундах); подождите и повторите. Вызовы, отклонённые лимитом, не оплачиваются. Tavily `extract` с несколькими URL при достижении посекундного лимита ждёт следующей секунды, а не завершается ошибкой.
+
+## Частые вопросы
+
+### Чем это отличается от встроенного веб-поиска модели?
+
+[Веб-поиск](/ru/features/web-search) позволяет чат-модели самой искать информацию во время ответа, оплата идёт по цене модели. API на этой странице возвращает только результаты поиска или текст страниц, а как их использовать, решает ваша программа или агент; оплата за каждый вызов.
+
+### Оплачивается ли поиск без результатов?
+
+Нет. Пустые результаты, страницы без текста, неудачные запросы и вызовы, отклонённые лимитом, бесплатны.
+
+## Связанные документы
+
+- [MCP-сервер Crazyrouter](/ru/integrations/mcp-server)
+- [Веб-поиск](/ru/features/web-search)
+- [Вызов инструментов](/ru/features/tool-calling)

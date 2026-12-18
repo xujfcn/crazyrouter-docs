@@ -1,0 +1,241 @@
+---
+title: 'Web 検索・ページ取得 API'
+description: 'Crazyrouter の API キーで Web 検索とページ取得を利用：DeepSeek 形式 /v1/tools、Tavily 互換 /v1/tavily、MCP ツール web_search と web_fetch。呼び出しごとの課金'
+---
+> 内容更新日: 2026-12-18
+
+Crazyrouter は、DeepSeek Search と Fetch API を基盤とした独立した Web 検索とページ取得の API を提供しています。チャットモデルに依存しないため、出典付きの最新情報が必要なエージェント、RAG パイプライン、独自のプログラムに適しています。3 つの入口はすべて同じ価格、同じレート制限、同じ Crazyrouter API キーを使います。
+
+<Note>
+このページは独立した検索 API の説明です。GPT、Claude、Gemini が会話中に自分で Web 検索する機能については [ウェブ検索](/jp/features/web-search) を参照してください。
+</Note>
+
+## 3 つの入口
+
+| 入口 | アドレス | 用途 |
+|------|------|------|
+| DeepSeek 形式 | `POST /v1/tools/search`、`POST /v1/tools/fetch` | 直接呼び出し、DeepSeek Harness など DeepSeek 形式でリクエストするツール |
+| Tavily 互換 API | Base URL `https://crazyrouter.com/v1/tavily` | すでに Tavily SDK やフレームワーク連携を使っているコード |
+| MCP ツール | `https://crazyrouter.com/v1/mcp` の `web_search`、`web_fetch` | Claude Code、Cursor、Codex などの MCP クライアント |
+
+3 つの入口は `https://crazyrouter.com`、`https://api.crazyrouter.com`、`https://cn.crazyrouter.com` のいずれでも同じパスで使えます。認証はヘッダー `Authorization: Bearer sk-xxx` で統一されています。
+
+## 課金
+
+- 成功した呼び出し 1 回あたり **$0.0008625**（1,000 回あたり $0.8625）に、グループ倍率を掛けた額です。
+- 課金されないもの：失敗したリクエスト、結果のない検索、読める本文のないページ、レート制限で拒否された呼び出し。
+- Tavily の `extract` は、本文を返した URL の数だけ、URL ごとに 1 回課金されます。
+- 利用ログでは、検索はモデル `deepseek-search`、取得は `deepseek-fetch` として表示されます。
+- API キーでモデル制限を有効にしている場合は、`deepseek-search`、`deepseek-fetch` を許可リストに追加してください。2 つは別々に制御され、`deepseek-search` だけを許可したキーは検索のみ可能で、取得はできません。
+
+## DeepSeek 形式
+
+### 検索
+
+```bash
+curl https://crazyrouter.com/v1/tools/search \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "DeepSeek V3 release notes", "count": 3}'
+```
+
+| フィールド | 説明 |
+|------|------|
+| `query` | 必須。1～10,000 文字。`site:example.com` などの検索演算子に対応 |
+| `count` | 任意。1～50、既定 10 |
+| `need_content` | 任意。`true` のとき各結果にページ本文 `content` を含めます |
+| `ori_question` | 任意。ユーザーの元の質問、1～128 文字 |
+| `localization` | 任意。そのまま上流に渡されます |
+
+レスポンス例（フィールドは上流から返されたまま）：
+
+```json
+{
+  "results": [
+    {
+      "title": "DeepSeek-V3 Release | DeepSeek API Docs",
+      "url": "https://api-docs.deepseek.com/news/news1226",
+      "snippet": "...",
+      "summary": "...",
+      "date": "2024-12-25T16:00:00+00:00",
+      "site_name": "DeepSeek",
+      "site_icon": "https://cdn.deepseek.com/site-icons/deepseek.com",
+      "authority": "3",
+      "rerank_score": "1.94"
+    }
+  ]
+}
+```
+
+### 取得
+
+```bash
+curl https://crazyrouter.com/v1/tools/fetch \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://api-docs.deepseek.com/guides/search/"}'
+```
+
+`url` は必須で最大 8,192 文字、http と https のみ対応します。レスポンスはページのタイトルと本文です：
+
+```json
+{
+  "title": "Search & Fetch | DeepSeek API Docs",
+  "content": "..."
+}
+```
+
+### Python
+
+```python
+import requests
+
+API_KEY = "sk-xxx"
+BASE = "https://crazyrouter.com/v1/tools"
+headers = {"Authorization": f"Bearer {API_KEY}"}
+
+search = requests.post(f"{BASE}/search", headers=headers,
+                       json={"query": "DeepSeek V3 release notes", "count": 3}, timeout=60)
+search.raise_for_status()
+for item in search.json()["results"]:
+    print(item["title"], item["url"])
+
+page = requests.post(f"{BASE}/fetch", headers=headers,
+                     json={"url": "https://api-docs.deepseek.com/guides/search/"}, timeout=60)
+page.raise_for_status()
+print(page.json()["title"])
+```
+
+エラーは OpenAI 互換形式 `{"error": {"message", "type", "code"}}` で返ります。引数が無効な場合は 400 を返し（例：`'count' must be between 1 and 50`）、上流へのリクエストも課金も行いません。
+
+## Tavily 互換 API
+
+Tavily クライアントの Base URL を `https://crazyrouter.com/v1/tavily` に向け、API キーに Crazyrouter のキーを指定します。公式 `tavily-python` SDK の `TavilyClient` と `AsyncTavilyClient` はどちらも `api_base_url` 引数に対応しています：
+
+```python
+from tavily import TavilyClient
+
+client = TavilyClient(api_key="sk-xxx", api_base_url="https://crazyrouter.com/v1/tavily")
+results = client.search("latest Go release", max_results=5)
+pages = client.extract(["https://go.dev/doc/"])
+```
+
+```bash
+curl https://crazyrouter.com/v1/tavily/search \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "latest Go release", "max_results": 5}'
+```
+
+古い Tavily クライアントはリクエストボディの `api_key` フィールドでキーを送りますが、この形式にも対応しています。
+
+### 対応エンドポイント
+
+| エンドポイント | 状態 |
+|------|------|
+| `POST /search` | 対応 |
+| `POST /extract` | 対応。1 回あたり最大 20 URL |
+| `/crawl`、`/map`、`/research`、`/usage`、`/feedback` | 非対応。説明付きで HTTP 400 を返します |
+
+### `/search` リクエストフィールド
+
+| フィールド | 対応状況 |
+|------|----------|
+| `query` | 対応（必須） |
+| `max_results` | 対応。既定 5。20 を超える値は 20 として扱い、1 未満はエラー |
+| `include_raw_content` | 対応。`true`、`"markdown"`、`"text"` のいずれでも `raw_content` にプレーンテキストの本文を返します |
+| `include_domains` | 対応。結果をこれらのドメインとサブドメインに限定します。ドメインが 1 つだけの場合は `site:` で検索自体を絞り込みます |
+| `exclude_domains` | 対応。これらのドメインとサブドメインの結果を除外します |
+| `include_favicon` | 対応。出典にアイコンがある場合に返します |
+| `include_answer` | 受け付けますが、`answer` は常に `null`（回答は生成しません） |
+| `include_images`、`include_image_descriptions` | 受け付けますが、`images` は常に `[]` |
+| `search_depth`、`topic`、`time_range`、`days`、`start_date`、`end_date`、`country`、`chunks_per_source` など | 受け付けますが無視します |
+
+ドメインフィルターは検索後に適用されるため、返る件数が `max_results` より少なくなることがあります。結果がすべて除外された検索は課金されません。
+
+### `/search` レスポンス
+
+```json
+{
+  "query": "latest Go release",
+  "follow_up_questions": null,
+  "answer": null,
+  "images": [],
+  "results": [
+    {
+      "title": "...",
+      "url": "https://...",
+      "content": "short snippet",
+      "score": 2.43,
+      "raw_content": null,
+      "published_date": "2026-06-01T00:00:00+00:00"
+    }
+  ],
+  "response_time": 0.62,
+  "request_id": "..."
+}
+```
+
+- `content` は検索スニペットです。
+- `score` は検索エンジンの関連度スコアです。Tavily のように 0～1 には限定されず、値が大きいほど関連度が高くなります。
+- 出典に日付がある場合は `published_date` を返します。`favicon` は `include_favicon` 指定時のみ返します。
+
+### `/extract`
+
+`urls` には URL 1 件、または最大 20 件の URL 配列を指定します。`extract_depth`、`format`、`include_images`、`timeout`、`query`、`chunks_per_source` は受け付けますが無視します。
+
+```json
+{
+  "results": [{ "url": "https://go.dev/doc/", "raw_content": "page text...", "images": [] }],
+  "failed_results": [{ "url": "https://example.invalid/", "error": "failed to fetch URL ..." }],
+  "response_time": 1.8,
+  "request_id": "..."
+}
+```
+
+URL は 1 件ずつ取得し、重複した URL は 1 回だけ取得します。レート制限や残高不足で途中停止した場合、残りの URL は `failed_results` に入り、課金されません。
+
+### エラーコード
+
+エラー形式は Tavily と同じ `{"detail": {"error": "message"}}` です。
+
+| HTTP | 意味 |
+|------|------|
+| 400 | 無効なリクエスト、または非対応のエンドポイント |
+| 401 | キーがない、または無効 |
+| 403 | キーが `deepseek-search` / `deepseek-fetch` を許可していない、IP が許可リストにない、またはアカウントが無効 |
+| 429 | レート制限。`Retry-After` を参照 |
+| 432 | アカウント残高不足 |
+| 433 | API キー自体のクォータを使い切った |
+| 5xx | 上流の一時的な問題。時間をおいて再試行 |
+
+## MCP ツール
+
+MCP エンドポイント `https://crazyrouter.com/v1/mcp` は `web_search` と `web_fetch` の 2 つのツールを提供します。クライアントの設定方法は [Crazyrouter MCP サーバー](/jp/integrations/mcp-server) を参照してください。
+
+| ツール | 引数 | 戻り値 |
+|------|------|------|
+| `web_search` | `query`（必須）、`count`（1～50、既定 8）、`need_content`（既定 false） | 各結果のタイトル、URL、サイト名、日付、スニペット。`need_content` 指定時は本文も返します（1 件あたり最大 4,000 文字、合計最大 40,000 文字） |
+| `web_fetch` | `url`（必須）、`max_chars`（1,000～100,000、既定 20,000） | ページのタイトルと本文。`max_chars` を超える場合は切り詰め、全体の長さを示します |
+
+ツールの結果には、モデル向けのテキストと `structuredContent` が含まれ、`billed` で今回課金されたかどうかがわかります。引数の誤りやページを取得できないといった問題は `isError: true` のツール結果として返るため、モデルが対応できます。キーが無効な場合は HTTP 401、レート制限の場合は HTTP 429 を返します。
+
+## レート制限
+
+検索と取得はアカウントごとに別々に制限され、3 つの入口で共有されます。既定では各アカウントにつき毎秒 10 回の検索と 5 回の取得、毎分 300 回の検索と 120 回の取得です。上限を超えると HTTP 429 と `Retry-After`（秒）が返るので、待ってから再試行してください。レート制限された呼び出しは課金されません。複数 URL の Tavily `extract` が毎秒の上限に達した場合は、失敗せずに次の秒まで待って続行します。
+
+## よくある質問
+
+### モデル内蔵の Web 検索との違いは？
+
+[ウェブ検索](/jp/features/web-search) は、チャットモデルが回答を生成しながら自分で検索する機能で、料金はモデルに応じて発生します。このページの API は検索結果やページ本文だけを返し、その使い方はプログラムやエージェントに任せます。課金は呼び出しごとです。
+
+### 結果がない検索も課金されますか？
+
+いいえ。結果が空、本文のないページ、失敗したリクエスト、レート制限された呼び出しはすべて無料です。
+
+## 関連ドキュメント
+
+- [Crazyrouter MCP サーバー](/jp/integrations/mcp-server)
+- [ウェブ検索](/jp/features/web-search)
+- [ツール呼び出し](/jp/features/tool-calling)

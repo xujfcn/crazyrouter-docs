@@ -1,0 +1,179 @@
+---
+title: 'Crazyrouter MCP 服务'
+description: '通过远程 MCP 地址 /v1/mcp 或 npm stdio 包，在 Claude Code、Cursor、Codex、Cherry Studio 等客户端中调用 Crazyrouter 的模型、生成任务、联网搜索与网页抓取工具'
+---
+> 内容更新: 2026-12-18
+
+{/* mcp-preview-notice: 面向全部账户开放后删除下面这个 Warning 块 */}
+<Warning>
+MCP 服务目前处于预览阶段，暂未对所有账户开放。未开通的账户调用时会收到 HTTP 403。
+</Warning>
+
+Crazyrouter MCP 服务把常用能力封装成 MCP 工具：查询模型与价格、查询余额、聊天、生图、生视频、文本向量、语音合成、异步任务查询，以及联网搜索和网页抓取。支持 MCP 的客户端接入后，模型可以直接调用这些工具，调用照常走你的 API Key 权限、额度和计费。
+
+## 概览
+
+- 远程地址：`https://crazyrouter.com/v1/mcp`
+- 同样可用：`https://api.crazyrouter.com/v1/mcp`、`https://cn.crazyrouter.com/v1/mcp`（东亚地区优先用 `cn.`）
+- 传输方式：Streamable HTTP（每次 POST 一条 JSON-RPC 消息，不保持会话）
+- 鉴权：请求头 `Authorization: Bearer sk-xxx`，也支持 `X-API-Key: sk-xxx`
+- 本地方式：npm 包 `crazyrouter-mcp`（stdio），适合只支持本地命令的客户端
+
+<Tip>
+建议为每个客户端单独创建一个 API Key，并按需设置额度和模型限制，便于单独停用。不要把 Key 写进 URL，也不要分享含 Key 的配置文件。
+</Tip>
+
+## Claude Code
+
+```bash
+claude mcp add --transport http crazyrouter https://crazyrouter.com/v1/mcp \
+  --header "Authorization: Bearer sk-xxx"
+```
+
+加上 `--scope user` 可以在所有项目中使用。添加后在 Claude Code 中运行 `/mcp` 查看连接状态。
+
+## Cursor
+
+编辑 `~/.cursor/mcp.json`（全局）或项目内的 `.cursor/mcp.json`：
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "url": "https://crazyrouter.com/v1/mcp",
+      "headers": { "Authorization": "Bearer sk-xxx" }
+    }
+  }
+}
+```
+
+## Codex
+
+编辑 `~/.codex/config.toml`：
+
+```toml
+[mcp_servers.crazyrouter]
+url = "https://crazyrouter.com/v1/mcp"
+bearer_token_env_var = "CRAZYROUTER_API_KEY"
+```
+
+启动 Codex 前设置环境变量：
+
+```bash
+export CRAZYROUTER_API_KEY=sk-xxx
+```
+
+也可以用命令添加同样的配置：
+
+```bash
+codex mcp add crazyrouter --url https://crazyrouter.com/v1/mcp --bearer-token-env-var CRAZYROUTER_API_KEY
+```
+
+如果希望把 Key 直接写在配置文件里，可以把 `bearer_token_env_var` 换成 `http_headers = { "Authorization" = "Bearer sk-xxx" }`。
+
+## Cherry Studio
+
+1. 打开 **设置** → **MCP 服务器** → **添加服务器**
+2. 类型选择 `streamableHttp`（可流式传输的 HTTP）
+3. URL 填 `https://crazyrouter.com/v1/mcp`
+4. 请求头填 `Authorization=Bearer sk-xxx`
+5. 保存并启用，在对话中选择支持工具调用的模型后即可使用
+
+Cherry Studio 中 Crazyrouter 模型本身的接入方法见 [Cherry Studio 配置教程](/integrations/cherry-studio)。
+
+## 其他客户端
+
+支持 Streamable HTTP 和自定义请求头的客户端都可以接入，常见写法如下（具体字段名以客户端文档为准）：
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "type": "http",
+      "url": "https://crazyrouter.com/v1/mcp",
+      "headers": { "Authorization": "Bearer sk-xxx" }
+    }
+  }
+}
+```
+
+只支持本地命令（stdio）的客户端使用下面的 npm 方式。
+
+## npm 包（stdio）
+
+`crazyrouter-mcp` 2.0 是远程 MCP 的本地转接层：工具清单、参数校验和计费都由服务端提供，本地包只负责转发，两种方式的工具完全一致。需要 Node.js 22 或更高版本。
+
+```json
+{
+  "mcpServers": {
+    "crazyrouter": {
+      "command": "npx",
+      "args": ["-y", "crazyrouter-mcp@2.0.0"],
+      "env": { "CRAZYROUTER_API_KEY": "sk-xxx" }
+    }
+  }
+}
+```
+
+- `CRAZYROUTER_API_KEY`：必填，你的 Crazyrouter API Key
+- `CRAZYROUTER_MCP_URL`：可选，默认 `https://crazyrouter.com/v1/mcp`，也可改为 `https://api.crazyrouter.com/v1/mcp` 或 `https://cn.crazyrouter.com/v1/mcp`。只填可信的 HTTPS 地址，Key 会发送到该地址
+
+仍在使用 npm 1.0.1 的用户可以继续固定该版本，升级前先阅读 npm 包 README 中的迁移说明。
+
+## 工具清单与计费
+
+| 工具 | 用途 | 计费 |
+|------|------|------|
+| `list_models` | 列出当前 Key 可用的模型，支持筛选和分页 | 不计费 |
+| `get_model_pricing` | 查询某个可用模型的公开价格 | 不计费 |
+| `get_balance` | 查询账户余额和当前 Key 剩余额度（美元） | 不计费 |
+| `chat` | 文本对话，部分视觉模型支持图片 URL | 按模型价格计费 |
+| `generate_image` | 提交异步生图任务，支持参考图 | 按模型价格计费 |
+| `generate_video` | 提交异步视频任务，支持首帧、首尾帧和参考图 | 按模型价格计费 |
+| `embed_text` | 生成文本向量（每次 1–2 段短文本） | 按模型价格计费 |
+| `text_to_speech` | 短文本语音合成，返回音频 | 按模型价格计费 |
+| `check_job` | 查询单个任务的状态、结果和计费状态 | 不计费 |
+| `check_jobs` | 一次查询最多 20 个任务 | 不计费 |
+| `list_jobs` | 列出最近的任务 | 不计费 |
+| `wait_job` | 最多等待 10 秒并返回任务当前状态 | 不计费 |
+| `web_search` | 联网搜索，返回标题、链接、摘要、日期和站点名 | 每次成功 $0.0008625 × 分组倍率 |
+| `web_fetch` | 抓取网页标题和正文 | 每次成功 $0.0008625 × 分组倍率 |
+
+- 各工具的完整参数以客户端通过 `tools/list` 获取的定义为准。
+- 生成类工具与直接调用对应 API 的价格相同，模型能否使用取决于 Key 的模型限制和分组。生图、生视频返回任务 ID，用 `check_job` 或 `wait_job` 查询结果，不要重复提交。
+- `web_search`：`query` 必填；`count` 为 1–50，默认 8；`need_content` 为 `true` 时同时返回每条结果的正文（每条最多 4,000 字符）。
+- `web_fetch`：`url` 必填，http 或 https；`max_chars` 为 1,000–100,000，默认 20,000，超出部分截断并提示。
+- 联网搜索与网页抓取每次成功调用扣 $0.0008625（每千次 $0.8625）乘以分组倍率；失败、无结果、页面无正文和被限速的调用不扣费。消费日志中显示为模型 `deepseek-search` 和 `deepseek-fetch`。Key 开启了模型限制时，需要把这两个模型名加入允许列表。
+
+更多搜索接入方式（DeepSeek 原格式、Tavily 兼容接口）见 [联网搜索与网页抓取 API](/features/web-search-api)。
+
+## 连通性测试
+
+```bash
+curl https://crazyrouter.com/v1/mcp \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+```
+
+返回 `result.tools` 即表示 Key 和地址都正确。
+
+## 常见错误
+
+| 现象 | 原因 | 处理 |
+|------|------|------|
+| HTTP 401 | Key 缺失、错误或已失效 | 检查请求头，重新复制 `sk-...` |
+| HTTP 403 | 账户暂未开通 MCP 预览 | 等待开放，或改用 [联网搜索与网页抓取 API](/features/web-search-api) |
+| HTTP 429 | 触发限速 | 按 `Retry-After` 等待后重试 |
+| 工具返回 `isError: true` | 参数无效、模型不在 Key 允许列表、页面无法抓取等 | 按返回的提示修改参数或 Key 设置 |
+| 客户端要求 OAuth 登录 | 本服务只支持 API Key 请求头 | 使用支持自定义请求头的客户端，或改用 npm 方式 |
+
+本服务不支持 OAuth、浏览器授权和服务端主动推送（GET 请求返回 405）。
+
+## 相关文档
+
+- [联网搜索与网页抓取 API](/features/web-search-api)
+- [Claude Code 配置教程](/integrations/claude-code)
+- [Codex 配置教程](/integrations/codex)
+- [Cursor 配置教程](/integrations/cursor)

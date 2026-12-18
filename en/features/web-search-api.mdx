@@ -1,0 +1,241 @@
+---
+title: 'Web Search & Fetch API'
+description: 'Web search and page fetch with your Crazyrouter API key: DeepSeek format /v1/tools, Tavily-compatible /v1/tavily, and the MCP tools web_search and web_fetch, billed per call'
+---
+> Content updated: 2026-12-18
+
+Crazyrouter offers standalone web search and page fetch, powered by the DeepSeek Search and Fetch APIs. They do not depend on a chat model and suit agents, RAG pipelines and your own programs that need current information with sources. All three entry points share one price, one set of rate limits and your Crazyrouter API key.
+
+<Note>
+This page covers the standalone search API. To let GPT, Claude or Gemini search the web on their own during a conversation, see [Web Search](/en/features/web-search).
+</Note>
+
+## Entry points
+
+| Entry | Address | For |
+|------|------|------|
+| DeepSeek format | `POST /v1/tools/search`, `POST /v1/tools/fetch` | Direct calls, DeepSeek Harness and other tools that use the DeepSeek format |
+| Tavily-compatible API | Base URL `https://crazyrouter.com/v1/tavily` | Code that already uses a Tavily SDK or framework integration |
+| MCP tools | `web_search` and `web_fetch` at `https://crazyrouter.com/v1/mcp` | Claude Code, Cursor, Codex and other MCP clients |
+
+All three entries use the same paths on `https://crazyrouter.com`, `https://api.crazyrouter.com` and `https://cn.crazyrouter.com`. Authenticate with the header `Authorization: Bearer sk-xxx`.
+
+## Pricing
+
+- **$0.0008625 per successful call** ($0.8625 per 1,000 calls), times your group ratio.
+- Free: failed requests, searches with no results, pages with no readable text, and calls rejected by a rate limit.
+- A Tavily `extract` request is charged once per URL that returned content.
+- In usage logs, searches appear as model `deepseek-search` and fetches as `deepseek-fetch`.
+- If your API key restricts models, add `deepseek-search` and `deepseek-fetch` to its allow list. They are controlled separately: a key that only allows `deepseek-search` can search but not fetch.
+
+## DeepSeek format
+
+### Search
+
+```bash
+curl https://crazyrouter.com/v1/tools/search \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "DeepSeek V3 release notes", "count": 3}'
+```
+
+| Field | Description |
+|------|------|
+| `query` | Required, 1–10,000 characters; search operators such as `site:example.com` are supported |
+| `count` | Optional, 1–50, default 10 |
+| `need_content` | Optional; when `true`, each result includes the page text in `content` |
+| `ori_question` | Optional, the user's original question, 1–128 characters |
+| `localization` | Optional, passed through to the upstream as is |
+
+Example response (fields are returned as the upstream sends them):
+
+```json
+{
+  "results": [
+    {
+      "title": "DeepSeek-V3 Release | DeepSeek API Docs",
+      "url": "https://api-docs.deepseek.com/news/news1226",
+      "snippet": "...",
+      "summary": "...",
+      "date": "2024-12-25T16:00:00+00:00",
+      "site_name": "DeepSeek",
+      "site_icon": "https://cdn.deepseek.com/site-icons/deepseek.com",
+      "authority": "3",
+      "rerank_score": "1.94"
+    }
+  ]
+}
+```
+
+### Fetch
+
+```bash
+curl https://crazyrouter.com/v1/tools/fetch \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://api-docs.deepseek.com/guides/search/"}'
+```
+
+`url` is required, up to 8,192 characters, http and https only. The response contains the page title and main text:
+
+```json
+{
+  "title": "Search & Fetch | DeepSeek API Docs",
+  "content": "..."
+}
+```
+
+### Python
+
+```python
+import requests
+
+API_KEY = "sk-xxx"
+BASE = "https://crazyrouter.com/v1/tools"
+headers = {"Authorization": f"Bearer {API_KEY}"}
+
+search = requests.post(f"{BASE}/search", headers=headers,
+                       json={"query": "DeepSeek V3 release notes", "count": 3}, timeout=60)
+search.raise_for_status()
+for item in search.json()["results"]:
+    print(item["title"], item["url"])
+
+page = requests.post(f"{BASE}/fetch", headers=headers,
+                     json={"url": "https://api-docs.deepseek.com/guides/search/"}, timeout=60)
+page.raise_for_status()
+print(page.json()["title"])
+```
+
+Errors use the OpenAI-compatible format `{"error": {"message", "type", "code"}}`. Invalid arguments return 400 (for example `'count' must be between 1 and 50`) without calling the upstream or charging.
+
+## Tavily-compatible API
+
+Point a Tavily client at the base URL `https://crazyrouter.com/v1/tavily` and use your Crazyrouter key as the API key. Both `TavilyClient` and `AsyncTavilyClient` in the official `tavily-python` SDK accept the `api_base_url` argument:
+
+```python
+from tavily import TavilyClient
+
+client = TavilyClient(api_key="sk-xxx", api_base_url="https://crazyrouter.com/v1/tavily")
+results = client.search("latest Go release", max_results=5)
+pages = client.extract(["https://go.dev/doc/"])
+```
+
+```bash
+curl https://crazyrouter.com/v1/tavily/search \
+  -H "Authorization: Bearer sk-xxx" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "latest Go release", "max_results": 5}'
+```
+
+Older Tavily clients send the key in the `api_key` field of the request body; that works too.
+
+### Supported endpoints
+
+| Endpoint | Status |
+|------|------|
+| `POST /search` | Supported |
+| `POST /extract` | Supported, up to 20 URLs per request |
+| `/crawl`, `/map`, `/research`, `/usage`, `/feedback` | Not supported: HTTP 400 with an explanation |
+
+### `/search` request fields
+
+| Field | Support |
+|------|----------|
+| `query` | Supported (required) |
+| `max_results` | Supported. Default 5; values above 20 are reduced to 20, values below 1 are rejected |
+| `include_raw_content` | Supported: `true`, `"markdown"` and `"text"` all return plain page text in `raw_content` |
+| `include_domains` | Supported. Results are limited to these domains and their subdomains; with exactly one domain the search itself is restricted with `site:` |
+| `exclude_domains` | Supported. Results from these domains and their subdomains are removed |
+| `include_favicon` | Supported when the source provides an icon |
+| `include_answer` | Accepted; `answer` is always `null` (no generated answer) |
+| `include_images`, `include_image_descriptions` | Accepted; `images` is always `[]` |
+| `search_depth`, `topic`, `time_range`, `days`, `start_date`, `end_date`, `country`, `chunks_per_source` and others | Accepted and ignored |
+
+Domain filters run after the search, so fewer than `max_results` results may come back. A search whose results are all filtered out is not charged.
+
+### `/search` response
+
+```json
+{
+  "query": "latest Go release",
+  "follow_up_questions": null,
+  "answer": null,
+  "images": [],
+  "results": [
+    {
+      "title": "...",
+      "url": "https://...",
+      "content": "short snippet",
+      "score": 2.43,
+      "raw_content": null,
+      "published_date": "2026-06-01T00:00:00+00:00"
+    }
+  ],
+  "response_time": 0.62,
+  "request_id": "..."
+}
+```
+
+- `content` is the search snippet.
+- `score` is the search engine's relevance score. Unlike Tavily it is not limited to 0–1; higher is more relevant.
+- `published_date` appears when the source has a date; `favicon` appears only with `include_favicon`.
+
+### `/extract`
+
+The `urls` field takes one URL or an array of up to 20 URLs. `extract_depth`, `format`, `include_images`, `timeout`, `query` and `chunks_per_source` are accepted and ignored.
+
+```json
+{
+  "results": [{ "url": "https://go.dev/doc/", "raw_content": "page text...", "images": [] }],
+  "failed_results": [{ "url": "https://example.invalid/", "error": "failed to fetch URL ..." }],
+  "response_time": 1.8,
+  "request_id": "..."
+}
+```
+
+URLs are fetched one after another and duplicates are fetched once. If a rate limit or an exhausted balance stops the request part way, the remaining URLs are listed in `failed_results` and not charged.
+
+### Error codes
+
+Errors use Tavily's format: `{"detail": {"error": "message"}}`.
+
+| HTTP | Meaning |
+|------|------|
+| 400 | Invalid request, or unsupported endpoint |
+| 401 | Missing or invalid key |
+| 403 | The key does not allow `deepseek-search` / `deepseek-fetch`, IP not in the allow list, or account disabled |
+| 429 | Rate limit; see `Retry-After` |
+| 432 | Account balance exhausted |
+| 433 | The API key's own quota is exhausted |
+| 5xx | Temporary upstream problem; retry later |
+
+## MCP tools
+
+The MCP endpoint `https://crazyrouter.com/v1/mcp` provides the tools `web_search` and `web_fetch`. For client setup, see [Crazyrouter MCP Server](/en/integrations/mcp-server).
+
+| Tool | Arguments | Returns |
+|------|------|------|
+| `web_search` | `query` (required), `count` (1–50, default 8), `need_content` (default false) | Title, URL, site name, date and snippet of each result; with `need_content`, also the page text, up to 4,000 characters per result and 40,000 in total |
+| `web_fetch` | `url` (required), `max_chars` (1,000–100,000, default 20,000) | Page title and main text; text longer than `max_chars` is truncated with the full length noted |
+
+Each tool result contains text for the model and `structuredContent`, where `billed` shows whether the call was charged. Invalid arguments, pages that cannot be fetched and similar problems come back as a tool result with `isError: true` so the model can react. An invalid key returns HTTP 401 and a rate limit returns HTTP 429.
+
+## Rate limits
+
+Search and fetch have separate per-account limits shared by all three entry points. By default each account can make 10 searches and 5 fetches per second, and 300 searches and 120 fetches per minute. Over the limit you get HTTP 429 with `Retry-After` (seconds); wait and retry. Rate-limited calls are not charged. A multi-URL Tavily `extract` that reaches the per-second limit waits for the next second instead of failing.
+
+## FAQ
+
+### How is this different from a model's built-in web search?
+
+[Web Search](/en/features/web-search) lets a chat model search on its own while it answers, billed by the model. The API on this page only returns search results or page text and leaves their use to your program or agent, billed per call.
+
+### Is a search with no results charged?
+
+No. Empty results, pages with no text, failed requests and rate-limited calls are all free.
+
+## Related Documents
+
+- [Crazyrouter MCP Server](/en/integrations/mcp-server)
+- [Web Search](/en/features/web-search)
+- [Tool Calling](/en/features/tool-calling)
