@@ -390,3 +390,11 @@ node crazyrouter-sdk-smoke.mjs
 | Chat は使えるが Responses が使えない | モデルが `/v1/responses` をサポートしているかチェックし、Claude で Responses API を使わないでください |
 | 画像や動画のタイムアウト | SDK のタイムアウト設定を上げてください。動画タスクは非同期タスク照会を優先利用しましょう |
 | 403 Forbidden | トークンにモデル権限がないか、そのトークンの範囲外モデルを使用しています |
+## 公式パッケージと MCP エコシステム
+
+OpenAI 公式 SDK に加え、Crazyrouter は以下の公式パッケージとディレクトリを提供しています。
+
+- **npm**: [`crazyrouter`](https://www.npmjs.com/package/crazyrouter)、[`crazyrouter-mcp`](https://www.npmjs.com/package/crazyrouter-mcp)
+- **PyPI**: [`crazyrouter`](https://pypi.org/project/crazyrouter/)
+- **MCP ディレクトリ**: [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.crazyrouter) · [Glama](https://glama.ai/mcp/connectors/com.crazyrouter/mcp-server) · [MCP サーバーガイド](/jp/integrations/mcp-server)
+- **GitHub**: [`xujfcn/crazyrouter-mcp`](https://github.com/xujfcn/crazyrouter-mcp)
